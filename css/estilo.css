@@ -169,6 +169,7 @@ form label.visto, .janela label.visto, #janela label.visto { display: flex; alig
 .espelho { margin: 0; text-align: center; display: grid; justify-items: center; align-content: center; gap: 10px; }
 .espelho .boneco { font-size: clamp(11rem, 40vw, 17rem); }
 .seccoes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 12px; }
+.seccoes.filtro { grid-template-columns: repeat(6, 1fr); }
 .seccoes.partes { grid-template-columns: repeat(4, 1fr); }
 .lugares { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
 .tinta { width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgb(0 0 0 / .15); }
