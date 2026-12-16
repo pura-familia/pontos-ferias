@@ -110,6 +110,15 @@ button:active, .bt:active { transform: scale(.97); }
 .tarefa { display: grid; justify-items: center; align-content: start; grid-template-rows: auto 1fr; text-align: center; gap: 8px; }
 .tarefa.registada { background: var(--cor-clara); }
 .tema-dia { border: 5px solid var(--ouro); grid-template-rows: auto auto 1fr; }
+/* Rotação */
+.descansa { background: color-mix(in srgb, var(--folha) 82%, #8a97a5); }
+.descansa .icone, .descansa h3, .descansa .pontos, .descansa .detalhe { filter: grayscale(1); opacity: .55; }
+.descanso { width: 100%; min-height: 64px; border-radius: 20px; background: var(--folha); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; padding: 6px; font-size: 1.2rem; }
+.descanso span { font-size: 1.5rem; }
+.livro { font-size: 1.2rem; line-height: 18px; margin-left: 4px; filter: grayscale(1); opacity: .35; }
+.livro.feita { filter: none; opacity: 1; }
+form label.visto, .janela label.visto, #janela label.visto { display: flex; align-items: center; gap: 10px; }
+.visto input { width: 26px; min-height: 26px; height: 26px; flex: none; }
 .fita { background: var(--ouro); color: #3a2600; border-radius: 99px; padding: 2px 14px; font-size: .9rem; font-weight: 800; }
 .pontos { font-size: 1.25rem; }
 .fiz { width: 100%; min-height: 64px; border-radius: 20px; background: var(--cor); color: #fff; font-size: 1.5rem; font-weight: 800; box-shadow: 0 5px 0 color-mix(in srgb, var(--cor) 65%, #000); }
@@ -152,7 +161,11 @@ button:active, .bt:active { transform: scale(.97); }
 .armario { display: grid; gap: 14px; }
 .espelho { margin: 0; text-align: center; display: grid; justify-items: center; align-content: center; gap: 10px; }
 .espelho .boneco { font-size: clamp(11rem, 40vw, 17rem); }
-.seccoes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+.seccoes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 12px; }
+.seccoes.partes { grid-template-columns: repeat(4, 1fr); }
+.lugares { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.tinta { width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgb(0 0 0 / .15); }
+.dica { text-align: center; }
 .seccoes button { min-height: 64px; border-radius: 18px; background: rgb(255 255 255 / .88); color: var(--tinta); display: grid; place-items: center; align-content: center; padding: 4px 2px; }
 .seccoes span { font-size: 1.8rem; line-height: 1.2; }
 .seccoes small { font-size: .78rem; color: inherit; }
