@@ -1,0 +1,16 @@
+{
+  "name": "Pontos das Férias",
+  "short_name": "Pontos",
+  "description": "Tarefas, pontos e prémios das férias de Natal",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12324a",
+  "theme_color": "#12324a",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

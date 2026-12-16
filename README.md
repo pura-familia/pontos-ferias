@@ -1,0 +1,57 @@
+# Pontos das Férias
+
+App de tarefas, pontos e prémios para o Mateus e a Catarina (16/12/2026 a 03/01/2027).
+Funciona no tablet ou no telemóvel, sem internet depois da primeira abertura.
+
+## Pôr no tablet (GitHub Pages)
+
+1. Em github.com, cria um repositório novo. No plano gratuito, o GitHub Pages exige que seja **público**.
+2. Em **Add file → Upload files**, arrasta **o que está dentro desta pasta `app`**: `index.html`, `sw.js`, `manifest.webmanifest` e as pastas `css`, `js`, `dados` e `icones`. Não ponhas lá o Word nem o Excel.
+3. Em **Settings → Pages**, escolhe a branch `main` e a pasta `/ (root)`. Guarda e espera uns minutos pelo endereço.
+4. Abre o endereço no tablet e instala **antes de começar a usar**:
+   - **Android (Chrome):** menu ⋮ → *Adicionar ao ecrã principal* / *Instalar*.
+   - **iPad ou iPhone (Safari):** Partilhar → *Adicionar ao ecrã principal*.
+5. Abre pelo ícone novo, ainda com internet, e cria o PIN dos pais.
+
+O site fica público: não uses apelidos, moradas nem fotografias. Os pontos não são publicados, ficam só no dispositivo.
+
+## Regras
+
+- As crianças carregam em **Fiz!** e os pontos só contam depois de aprovados no modo pais.
+- Cada tarefa conta uma vez por dia por criança.
+- **Mesma oportunidade:** em cada dia, os dois podem ganhar o mesmo total de pontos. Se mudares pontos ou datas das tarefas de um, acerta as do outro.
+- **Dias seguidos:** conta cada dia com pelo menos 3 tarefas aprovadas.
+- **Dia completo:** pelo menos uma tarefa de cada categoria (Ajudar, Aprender, Brincar, Criar, Mexer).
+- **Desafio da semana:** o bónus só entra quando os dois o fizerem e os pais aprovarem.
+- Um prémio pedido reserva logo os pontos. Se os pais recusarem, voltam.
+- **Boneco:** bonecos, roupas, acessórios e temas abrem com o total de pontos ganhos. Não gastam pontos e custam o mesmo aos dois.
+- **Jogos educativos:** cada 2 tarefas feitas no dia dão 1 jogada, até 3 por dia (muda em Modo pais → Cópia e PIN). Não dão pontos.
+  Mateus: contar, letras, sequências e memória. Catarina: tabuada, problemas, ortografia e memória em inglês.
+- A corrida mostra o avanço de cada um até ao seu próximo prémio, não o total de pontos.
+
+## Mudar tarefas, prémios e dias
+
+Duas formas:
+
+- **Na app:** Modo pais → Tarefas ou Prémios.
+- **Nos ficheiros da pasta `dados`**, editados no GitHub. A app atualiza-se na abertura seguinte com internet.
+  Se já tiveres mexido na app, ela pergunta no modo pais antes de usar os ficheiros.
+
+| Ficheiro | O que tem |
+|---|---|
+| `tarefas.json` | nome, categoria, pontos, minutos, para (`Mateus`, `Catarina`, `Os dois`), ícone. `datas` é opcional: sem ele, a tarefa aparece todos os dias. |
+| `premios.json` | nome, custo, para, ícone |
+| `dias.json` | dias com e sem TPC, tema fun do dia, desafios da semana e valores dos bónus |
+
+## Cópia de segurança
+
+Os pontos ficam **só nesse dispositivo**. Usem os dois o mesmo, senão um não vê o progresso do outro.
+Em Modo pais → **Cópia e PIN**, exporta de vez em quando. Para mudar de tablet, importa lá esse ficheiro.
+
+O PIN só trava as crianças, não é segurança a sério. Se o esqueceres, tens de apagar os dados da app
+no browser e importar a última cópia.
+
+## Ver no computador
+
+Na pasta `app`, com Python instalado, corre `python -m http.server 8123` e abre `http://localhost:8123`.
+Também podes abrir o `index.html` com duplo clique: a app pede os 3 ficheiros da pasta `dados`. Assim não é possível instalá-la.
