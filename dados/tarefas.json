@@ -15,6 +15,7 @@
   {"id": "por-mesa", "nome": "Pôr a mesa", "categoria": "Ajudar", "pontos": 2, "minutos": 10, "para": "Os dois", "icone": "🍽️"},
   {"id": "arrumar-sala", "nome": "Arrumar a sala", "categoria": "Ajudar", "pontos": 3, "minutos": 15, "para": "Os dois", "icone": "🛋️"},
   {"id": "arrumar-quarto", "nome": "Arrumar o quarto", "categoria": "Ajudar", "pontos": 3, "minutos": 20, "para": "Os dois", "icone": "🧺"},
+  {"id": "pedido-mae", "nome": "Ajudar num pedido da mãe", "categoria": "Ajudar", "pontos": 1, "minutos": 5, "para": "Os dois", "icone": "🙋", "vezes": 5},
   {"id": "ouvir-historia", "nome": "Ouvir uma história", "categoria": "Aprender", "pontos": 2, "minutos": 15, "para": "Mateus", "icone": "📖", "obrigatoria": true},
   {"id": "letras-numeros", "nome": "Brincar com letras e números", "categoria": "Aprender", "pontos": 4, "minutos": 15, "para": "Mateus", "icone": "🔢", "livre": true},
   {"id": "jogo-tabuleiro", "nome": "Jogo de tabuleiro em família", "categoria": "Brincar", "pontos": 2, "minutos": 30, "para": "Os dois", "icone": "🎲"},
