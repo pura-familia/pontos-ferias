@@ -575,12 +575,12 @@ function tecla(n) {
   else { mostrar(); $('.pin').classList.add('errado'); avisar('PIN errado'); }
 }
 
-const ABAS_PAIS = { aprovar: '✅ Aprovar', tarefas: '📋 Tarefas', premios: '🎁 Prémios', historico: '🕘 Histórico', copia: '💾 Cópia e PIN' };
+const ABAS_PAIS = { aprovar: '✅ Aprovar', relatorio: '📊 Relatório', tarefas: '📋 Tarefas', premios: '🎁 Prémios', historico: '🕘 Histórico', copia: '💾 Cópia e PIN' };
 const porAprovar = () => E.registos.filter(r => r.estado === 'pendente').length + E.resgates.filter(r => r.estado === 'pendente').length;
 
 function ecraPais() {
   const n = porAprovar();
-  const corpo = { aprovar: paisAprovar, tarefas: paisTarefas, premios: paisPremios, historico: paisHistorico, copia: paisCopia }[ecra.aba]();
+  const corpo = { aprovar: paisAprovar, relatorio: paisRelatorio, tarefas: paisTarefas, premios: paisPremios, historico: paisHistorico, copia: paisCopia }[ecra.aba]();
   return `<header class="topo"><button class="voltar" data-acao="perfis">🔒<small>sair</small></button><h1>Modo pais</h1></header>
     <nav class="abas">${Object.entries(ABAS_PAIS).map(([id, t]) => `<button data-acao="aba-pais" data-id="${id}" class="${ecra.aba === id ? 'ativa' : ''}">${t}${id === 'aprovar' && n ? ` (${n})` : ''}</button>`).join('')}</nav>
     ${Object.keys(ficheirosNovos).length ? `<section class="folha alerta"><p>Os ficheiros JSON mudaram (${Object.keys(ficheirosNovos).join(', ')}), mas há alterações feitas aqui na app.</p>
@@ -609,6 +609,49 @@ function paisPremios() {
   return `<section class="folha"><button class="bt forte largo" data-acao="editar-premio" data-id="">➕ Novo prémio</button>
     ${[...E.premios].sort((a, b) => a.custo - b.custo).map(p => `<div class="linha"><span class="ic">${esc(p.icone)}</span><div><b>${esc(p.nome)}</b><br><small>${p.para} · custa ${plural(p.custo)}</small></div>
       <div class="botoes"><button class="bt claro" data-acao="editar-premio" data-id="${esc(p.id)}">Editar</button><button class="bt claro" data-acao="apagar-premio" data-id="${esc(p.id)}" aria-label="Apagar ${esc(p.nome)}">🗑️</button></div></div>`).join('')}</section>`;
+}
+
+/* Relatório do dia: uma linha por atividade, as duas crianças lado a lado, por ordem de hora.
+   A hora é a do momento em que carregaram em Fiz! (vem no início do id). */
+const momento = x => x.inicio || parseInt(String(x.id).slice(0, -5), 36) || 0;
+function horaDe(x) {
+  const d = new Date(momento(x));
+  return isoLocal(d) === x.data ? d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '';
+}
+function linhasRelatorio(dia) {
+  const linhas = new Map();
+  const juntar = (chave, c, x, dados) => {
+    if (!linhas.has(chave)) linhas.set(chave, { icone: dados.icone, nome: dados.nome, mateus: [], catarina: [] });
+    linhas.get(chave)[c].push({ hora: horaDe(x), quando: horaDe(x) ? momento(x) : Infinity, estado: x.estado || 'aprovado', pontos: dados.pontos, minutos: dados.minutos });
+  };
+  // A leitura da Catarina e a história do Mateus são a mesma atividade: ficam na mesma linha.
+  const leitura = r => r.tipo === 'tarefa' && /leitura|historia/.test(semAcentos(r.nome)) && E.tarefas.find(t => t.id === r.refId)?.obrigatoria;
+  for (const r of E.registos) if (r.data === dia) juntar(leitura(r) ? 'leitura' : r.tipo === 'ajuste' ? r.id : `${r.tipo}:${r.refId}`, r.crianca, r, { icone: leitura(r) ? '📖' : r.icone, nome: leitura(r) ? 'Leitura do dia' : r.nome, pontos: r.pontos, minutos: minutosDe(r) });
+  for (const r of E.resgates) if (r.data === dia) juntar(`premio:${r.premioId}`, r.crianca, r, { icone: r.icone, nome: `Prémio: ${r.nome}`, pontos: -r.custo, minutos: 0 });
+  for (const c of Object.keys(CRIANCAS)) for (const g of E.tempo[c].gastos) if (g.data === dia) juntar(`uso:${g.tipo}`, c, g, { icone: USOS[g.tipo].icone, nome: g.tipo === 'tv' ? 'Viu TV' : 'Jogou com o boneco', pontos: 0, minutos: -g.min });
+  const primeira = l => Math.min(...[...l.mateus, ...l.catarina].map(x => x.quando));
+  return [...linhas.values()].sort((a, b) => { const x = primeira(a), y = primeira(b); return x === y ? 0 : x - y; });
+}
+function paisRelatorio() {
+  const dia = ecra.dia || hoje(), linhas = linhasRelatorio(dia), ordem = ['catarina', 'mateus'];
+  const sinal = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
+  const celula = l => l.sort((a, b) => a.quando - b.quando).map(x => `<div>${x.estado === 'pendente' ? '⏳' : '✅'} ${x.pontos ? `<b>${sinal(x.pontos)} ⭐</b>` : ''} ${x.minutos ? `<span>${sinal(x.minutos)} min</span>` : ''}${x.hora ? ` <small>${x.hora}</small>` : ''}</div>`).join('') || '<span class="nada">—</span>';
+  const total = (c, campo, serve) => linhas.flatMap(l => l[c]).filter(serve).reduce((t, x) => t + x[campo], 0);
+  const resumo = (titulo, f) => `<tr><th scope="row">${titulo}</th>${ordem.map(c => `<td>${f(c)}</td>`).join('')}</tr>`;
+  const feitas = c => E.registos.filter(r => r.crianca === c && r.data === dia && r.tipo === 'tarefa').length;
+  const certo = x => x.estado === 'aprovado';
+  return `<section class="folha relatorio"><div class="dia-relatorio"><button class="bt claro" data-acao="dia-relatorio" data-id="${somaDias(dia, -1)}" aria-label="Dia anterior">◀</button>
+      <h2>${esc(dataBonita(dia))}</h2><button class="bt claro" data-acao="dia-relatorio" data-id="${somaDias(dia, 1)}" aria-label="Dia seguinte" ${dia >= hoje() ? 'disabled' : ''}>▶</button></div>
+    ${dia === hoje() ? `<p class="detalhe">Atualizado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })} <button class="bt claro" data-acao="dia-relatorio" data-id="${dia}">🔄 Atualizar</button></p>` : ''}
+    ${linhas.length ? `<table><thead><tr><th scope="col">Atividade</th>${ordem.map(c => `<th scope="col">${quem(c)}</th>`).join('')}</tr></thead>
+      <tbody>${linhas.map(l => `<tr><th scope="row">${esc(l.icone)} ${esc(l.nome)}</th>${ordem.map(c => `<td>${celula(l[c])}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tfoot>${resumo('Tarefas feitas', feitas)}
+        ${resumo('Pontos ganhos', c => `<b>${total(c, 'pontos', x => certo(x) && x.pontos > 0)} ⭐</b>`)}
+        ${resumo('Pontos à espera ⏳', c => total(c, 'pontos', x => !certo(x) && x.pontos > 0))}
+        ${resumo('Minutos ganhos', c => `${total(c, 'minutos', x => certo(x) && x.minutos > 0)} min`)}
+        ${resumo('Minutos usados', c => `${-total(c, 'minutos', x => x.minutos < 0)} min`)}
+        ${dia === hoje() ? resumo('Saldo agora', c => `<b>${saldo(c)} ⭐</b><br>${banco(c)} min`) : ''}</tfoot></table>
+      <p class="detalhe">✅ aprovado · ⏳ à espera da tua aprovação</p>` : '<p class="sem-nada">Neste dia ainda não há nada registado.</p>'}</section>`;
 }
 
 function paisHistorico() {
@@ -810,6 +853,7 @@ const ACOES = {
 // Só funcionam com o modo pais aberto.
 const ACOES_PAIS = {
   'aba-pais'(id) { ir('pais', { aba: id }); },
+  'dia-relatorio'(id) { if (eData(id) && id <= hoje()) { ecra.dia = id; mostrar(); } },
   'aprovar-registo'(id) { aprovarRegisto(id); guardar(); mostrar(); },
   'aprovar-todas'() { E.registos.filter(r => r.estado === 'pendente').forEach(r => aprovarRegisto(r.id)); guardar(); mostrar(); },
   'recusar-registo'(id) { apagarRegisto(id); guardar(); mostrar(); },
