@@ -20,11 +20,14 @@ O site fica público: não uses apelidos, moradas nem fotografias. Os pontos nã
 - As crianças carregam em **Fiz!** e os pontos só contam depois de aprovados no modo pais.
 - Cada tarefa conta uma vez por dia por criança.
 - **Mesma oportunidade:** em cada dia, os dois podem ganhar o mesmo total de pontos. Se mudares pontos ou datas das tarefas de um, acerta as do outro.
-- **Dias seguidos:** conta cada dia com pelo menos 3 tarefas aprovadas.
+- **Rotação:** uma tarefa feita descansa até as outras da mesma categoria, disponíveis nesse dia, estarem feitas. Se saltarem uma que só aparece em certos dias, têm de a fazer quando voltar. Ficam de fora os TPC, o tema do dia e as tarefas com `"livre": true`.
+- **Leitura:** obrigatória todos os dias (`"obrigatoria": true`). Sem ela não contam os dias seguidos nem o dia completo.
+- **Dias seguidos:** conta cada dia com pelo menos 3 tarefas aprovadas e a leitura.
 - **Dia completo:** pelo menos uma tarefa de cada categoria (Ajudar, Aprender, Brincar, Criar, Mexer).
 - **Desafio da semana:** o bónus só entra quando os dois o fizerem e os pais aprovarem.
 - Um prémio pedido reserva logo os pontos. Se os pais recusarem, voltam.
 - **Boneco:** bonecos, roupas, acessórios e temas abrem com o total de pontos ganhos. Não gastam pontos e custam o mesmo aos dois.
+- **Criar um boneco:** aos 30, 90 e 170 pontos abre um lugar para cada um inventar o seu.
 - **Jogos educativos:** cada 2 tarefas feitas no dia dão 1 jogada, até 3 por dia (muda em Modo pais → Cópia e PIN). Não dão pontos.
   Mateus: contar, letras, sequências e memória. Catarina: tabuada, problemas, ortografia e memória em inglês.
 - A corrida mostra o avanço de cada um até ao seu próximo prémio, não o total de pontos.
