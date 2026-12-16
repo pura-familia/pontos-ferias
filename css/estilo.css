@@ -129,6 +129,11 @@ form label.visto, .janela label.visto, #janela label.visto { display: flex; alig
 .estado.ok { color: var(--verde); font-size: 1.4rem; }
 .estado button { width: 50px; height: 50px; border-radius: 14px; background: var(--folha); font-size: 1.3rem; }
 
+/* Tarefas que se repetem no mesmo dia */
+.repetir { width: 100%; display: grid; gap: 10px; }
+.repetir p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 46px; }
+.repetir p button { width: 46px; height: 46px; border-radius: 14px; background: var(--cor-clara); font-size: 1.2rem; }
+
 /* O Mateus ainda não lê bem: menos texto, tudo maior */
 .perfil-mateus .tarefas { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); }
 .perfil-mateus .tarefa { padding: 14px 10px; }
