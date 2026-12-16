@@ -64,6 +64,7 @@ function carregar() {
 function guardar() {
   try { localStorage.setItem(CHAVE, JSON.stringify(E)); }
   catch (erro) { console.error(erro); avisar('⚠️ Não consegui guardar neste dispositivo.'); }
+  notarMudancas();
 }
 
 /* ============ Leitura dos ficheiros JSON ============ */
@@ -133,15 +134,27 @@ function lerDias(json) {
 }
 
 const LEITORES = { tarefas: lerTarefas, premios: lerPremios, dias: lerDias };
-let ficheirosNovos = {};   // versões dos ficheiros à espera de decisão dos pais
 let errosFicheiros = [];
+
+// Lista nova nos ficheiros: entra o que é novo, mas fica o que os pais criaram, mudaram ou apagaram na app.
+function juntarLista(antes, atual, novos) {
+  const por = lista => new Map(lista.map(x => [x.id, x])), a = por(antes), c = por(atual), n = por(novos);
+  const igual = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const r = [];
+  for (const x of novos) {
+    const meu = c.get(x.id), velho = a.get(x.id);
+    if (!meu) { if (!velho) r.push(x); } else r.push(velho && igual(meu, velho) ? x : meu);
+  }
+  for (const x of atual) if (!n.has(x.id) && !(a.has(x.id) && igual(x, a.get(x.id)))) r.push(x);
+  return r;
+}
 
 function receberFicheiro(nome, texto) {
   const dados = LEITORES[nome](JSON.parse(texto.replace(/^﻿/, '')));
   const assinatura = JSON.stringify(dados);
   if (E.assinaturas[nome] === assinatura) return;
-  if (E.editado[nome]) { ficheirosNovos[nome] = { dados, assinatura }; return; }
-  E[nome] = dados;
+  const antes = E.assinaturas[nome];
+  E[nome] = nome === 'dias' || !antes ? dados : juntarLista(LEITORES[nome](JSON.parse(antes)), LEITORES[nome](E[nome]), dados);
   E.assinaturas[nome] = assinatura;
 }
 
@@ -264,7 +277,7 @@ function categoriasDoDia(c, data, soAprovadas = false) {
 function acertarBonus(c, refId, merece, dados) {
   const i = E.registos.findIndex(r => r.tipo === 'bonus' && r.crianca === c && r.refId === refId);
   if (merece && i < 0) {
-    E.registos.push({ id: novoId(), tipo: 'bonus', crianca: c, refId, categoria: '', estado: 'aprovado', ...dados });
+    E.registos.push({ id: `bonus-${c}-${slug(refId)}`, em: Date.now(), tipo: 'bonus', crianca: c, refId, categoria: '', estado: 'aprovado', ...dados });
   } else if (!merece && i >= 0) E.registos.splice(i, 1);
 }
 function atualizarBonusDia(c, data) {
@@ -592,8 +605,6 @@ function ecraPais() {
   const corpo = { aprovar: paisAprovar, relatorio: paisRelatorio, tarefas: paisTarefas, premios: paisPremios, historico: paisHistorico, copia: paisCopia }[ecra.aba]();
   return `<header class="topo"><button class="voltar" data-acao="perfis">🔒<small>sair</small></button><h1>Modo pais</h1></header>
     <nav class="abas">${Object.entries(ABAS_PAIS).map(([id, t]) => `<button data-acao="aba-pais" data-id="${id}" class="${ecra.aba === id ? 'ativa' : ''}">${t}${id === 'aprovar' && n ? ` (${n})` : ''}</button>`).join('')}</nav>
-    ${Object.keys(ficheirosNovos).length ? `<section class="folha alerta"><p>Os ficheiros JSON mudaram (${Object.keys(ficheirosNovos).join(', ')}), mas há alterações feitas aqui na app.</p>
-      <button class="bt forte" data-acao="usar-ficheiros">Usar os ficheiros</button></section>` : ''}
     ${errosFicheiros.length && navigator.onLine ? `<section class="folha alerta"><p>⚠️ Ficheiros com problemas (a app continua com a última versão boa):</p><ul class="erros">${errosFicheiros.map(e => `<li>${esc(e)}</li>`).join('')}</ul></section>` : ''}
     ${corpo}`;
 }
@@ -622,7 +633,7 @@ function paisPremios() {
 
 /* Relatório do dia: uma linha por atividade, as duas crianças lado a lado, por ordem de hora.
    A hora é a do momento em que carregaram em Fiz! (vem no início do id). */
-const momento = x => x.inicio || parseInt(String(x.id).slice(0, -5), 36) || 0;
+const momento = x => x.inicio || x.em || parseInt(String(x.id).slice(0, -5), 36) || 0;
 function horaDe(x) {
   const d = new Date(momento(x));
   return isoLocal(d) === x.data ? d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -725,7 +736,7 @@ function paisHistorico() {
 }
 
 function paisCopia() {
-  return `<section class="folha"><h2>Cópia de segurança</h2><p>Os pontos ficam só neste dispositivo. Exporta uma cópia de vez em quando.</p>
+  return `${paisLigacao()}<section class="folha"><h2>Cópia de segurança</h2><p>Exporta uma cópia de vez em quando, para não perderes os pontos.</p>
       <div class="botoes"><button class="bt forte" data-acao="exportar">⬇️ Exportar</button><label class="bt claro">⬆️ Importar<input type="file" data-ficheiro="copia" accept=".json,application/json" hidden></label></div></section>
     <section class="folha"><h2>Jogos</h2><label>Jogadas por dia, no máximo (cada ${TAREFAS_POR_JOGADA} tarefas feitas dão 1)<select data-opcao="max-jogadas">${opcoes([0, 1, 2, 3, 4, 5, 6].map(n => [n, n ? String(n) : 'Sem jogos']), E.maxJogadas)}</select></label></section>
     <section class="folha"><h2>Minutos de TV e de jogo com o boneco</h2><label>Máximo por dia, para cada um<select data-opcao="max-ecra">${opcoes([0, 15, 30, 45, 60, 90, 120].map(n => [n, n ? `${n} minutos` : 'Desligado']), E.maxEcra)}</select></label></section>
@@ -823,7 +834,7 @@ function lerCopia(texto) {
     tarefas: lerTarefas(d.tarefas), premios: lerPremios(d.premios), dias: lerDias(d.dias),
     assinaturas: d.assinaturas || {}, editado: { tarefas: !!d.editado?.tarefas, premios: !!d.editado?.premios },
     registos: exigirLista(d.registos, 'registos').filter(bom).filter(r => ['tarefa', 'bonus', 'desafio', 'ajuste'].includes(r.tipo))
-      .map(r => ({ id: texto2(r.id) || novoId(), tipo: r.tipo, crianca: r.crianca, data: r.data, refId: texto2(r.refId), nome: texto2(r.nome), icone: texto2(r.icone), categoria: texto2(r.categoria), pontos: inteiro(r.pontos), ...(r.minutos == null ? {} : { minutos: inteiro(r.minutos) }), estado: r.estado })),
+      .map(r => ({ id: texto2(r.id) || novoId(), tipo: r.tipo, crianca: r.crianca, data: r.data, refId: texto2(r.refId), nome: texto2(r.nome), icone: texto2(r.icone), categoria: texto2(r.categoria), pontos: inteiro(r.pontos), ...(r.em ? { em: inteiro(r.em) } : {}), ...(r.minutos == null ? {} : { minutos: inteiro(r.minutos) }), estado: r.estado })),
     resgates: exigirLista(d.resgates, 'resgates').filter(bom)
       .map(r => ({ id: texto2(r.id) || novoId(), crianca: r.crianca, premioId: texto2(r.premioId), nome: texto2(r.nome), icone: texto2(r.icone), custo: inteiro(r.custo), data: r.data, estado: r.estado })),
     visto: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { medalhas: Array.isArray(d.visto?.[c]?.medalhas) ? d.visto[c].medalhas.map(String) : [], ganhos: inteiro(d.visto?.[c]?.ganhos) }])),
@@ -909,6 +920,7 @@ const ACOES = {
 
 // Só funcionam com o modo pais aberto.
 const ACOES_PAIS = {
+  ...ACOES_SINC,
   'aba-pais'(id) { ir('pais', { aba: id }); },
   periodo(id) { if (Object.hasOwn(PERIODOS, id)) { ecra.periodo = id; mostrar(); } },
   'dia-relatorio'(id) { if (eData(id) && id <= hoje()) { ecra.dia = id; mostrar(); } },
@@ -926,18 +938,13 @@ const ACOES_PAIS = {
   corrigir, ajuste, 'tarefa-esquecida': tarefaEsquecida, 'editar-tarefa': editarTarefa, 'editar-premio': editarPremio,
   async 'apagar-tarefa'(id) { if (await confirmar('Apagar a tarefa?', 'Os pontos já ganhos mantêm-se.', 'Apagar', true)) { E.tarefas = E.tarefas.filter(t => t.id !== id); E.editado.tarefas = true; guardar(); mostrar(); } },
   async 'apagar-premio'(id) { if (await confirmar('Apagar o prémio?', 'Os resgates já feitos mantêm-se.', 'Apagar', true)) { E.premios = E.premios.filter(p => p.id !== id); E.editado.premios = true; guardar(); mostrar(); } },
-  async 'usar-ficheiros'() {
-    if (!await confirmar('Usar os ficheiros JSON?', 'As alterações feitas na app a estas listas perdem-se. Os pontos mantêm-se.', 'Usar ficheiros', true)) return;
-    for (const [nome, f] of Object.entries(ficheirosNovos)) { E[nome] = f.dados; E.assinaturas[nome] = f.assinatura; E.editado[nome] = false; }
-    ficheirosNovos = {}; guardar(); mostrar();
-  },
   exportar,
   async 'mudar-pin'() {
     const v = await abrirJanela('<h2>Novo PIN</h2><label>4 números<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>');
     if (v) { E.pin = v.pin; guardar(); avisar('🔐 PIN mudado'); }
   },
   async recomecar() {
-    if (!await confirmar('Apagar todos os pontos?', 'Não dá para voltar atrás, a não ser com uma cópia exportada.', 'Apagar tudo', true)) return;
+    if (!await confirmar('Apagar todos os pontos?', S.codigo ? 'Apaga em todos os aparelhos ligados. Não dá para voltar atrás, a não ser com uma cópia exportada.' : 'Não dá para voltar atrás, a não ser com uma cópia exportada.', 'Apagar tudo', true)) return;
     const limpo = estadoVazio();
     E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.criados = limpo.criados; E.jogos = limpo.jogos; E.tempo = limpo.tempo; guardar(); mostrar();
   },
@@ -986,7 +993,7 @@ setInterval(() => { if (diaMostrado !== hoje() && !janela.open && ecra.crianca) 
 
 setInterval(verTempo, 1000);
 
-carregarFicheiros().then(comecar);
+carregarFicheiros().then(() => { comecar(); ligarSinc(); });
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(erro => console.warn('Sem modo offline', erro));

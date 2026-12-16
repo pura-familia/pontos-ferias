@@ -14,7 +14,7 @@ function lerTempo(v) {
   for (const c of Object.keys(r)) {
     for (const g of Array.isArray(v?.[c]?.gastos) ? v[c].gastos : []) {
       if (!g || !eData(g.data) || !Object.hasOwn(USOS, g.tipo)) continue;
-      r[c].gastos.push({ id: String(g.id || novoId()), data: g.data, tipo: g.tipo, min: Math.max(0, inteiro(g.min)), inicio: inteiro(g.inicio), fim: inteiro(g.fim), avisado: true });
+      r[c].gastos.push({ id: String(g.id || novoId()), data: g.data, tipo: g.tipo, min: Math.max(0, inteiro(g.min)), inicio: inteiro(g.inicio), fim: inteiro(g.fim), avisado: inteiro(g.fim) <= Date.now() });
     }
     for (const id of Object.keys(ARCADE)) r[c].recordes[id] = Math.max(0, inteiro(v?.[c]?.recordes?.[id]));
   }
@@ -87,7 +87,7 @@ function verTempo() {
   for (const c of Object.keys(CRIANCAS)) for (const g of E.tempo[c].gastos) {
     if (g.avisado || g.fim > Date.now()) continue;
     g.avisado = true; manterEcra(false);
-    if (g.tipo === 'avatar') { if (ecra.crianca === c) guardarRecorde(); jogo = null; }
+    if (g.tipo === 'avatar' && jogo?.c === c) { guardarRecorde(); jogo = null; }
     guardar();
     const texto = `${CRIANCAS[c].nome}, acabou o tempo${g.tipo === 'tv' ? ' de TV' : ' de jogo'}!`;
     avisar(`⏰ ${texto}`);
