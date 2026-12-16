@@ -49,6 +49,7 @@ function estadoVazio() {
     registos: [], resgates: [],
     visto: { mateus: { medalhas: [], ganhos: 0 }, catarina: { medalhas: [], ganhos: 0 } },
     visual: visualInicial(), criados: criadosIniciais(), jogos: jogosIniciais(), maxJogadas: 3,
+    tempo: tempoInicial(), maxEcra: 60,
   };
 }
 
@@ -376,9 +377,10 @@ function mostrar() {
   const html = {
     inicio: ecraInicio, ficheiros: ecraFicheiros, perfis: ecraPerfis, hoje: ecraHoje,
     premios: ecraPremios, medalhas: ecraMedalhas, pin: ecraPin, pais: ecraPais,
-    boneco: ecraBoneco, jogos: ecraJogos, partida: ecraPartida,
+    boneco: ecraBoneco, jogos: ecraJogos, partida: ecraPartida, tempo: ecraTempo, arcade: ecraArcade,
   }[ecra.nome]();
   $('#app').innerHTML = html;
+  if (ecra.nome === 'arcade') ligarArcade();
 }
 function ir(nome, extra = {}) {
   ecra = { nome, ...extra };
@@ -419,7 +421,7 @@ function topo(c, ativo) {
   return `<header class="topo"><button class="voltar" data-acao="sair" aria-label="Trocar de pessoa">${boneco(c)}<small>trocar</small></button>
       <h1>${c === 'mateus' ? p.nome : `Olá, ${p.nome}!`}</h1>
       <div class="saldo" aria-label="Saldo: ${plural(disponivel(c))}"><span>⭐</span><b>${disponivel(c)}</b></div></header>
-    <nav class="abas">${aba('hoje', '🏠', 'Hoje')}${aba('premios', '🎁', 'Prémios')}${aba('jogos', '🎮', 'Jogos')}${aba('boneco', '👕', 'Boneco')}${aba('medalhas', '🏅', 'Medalhas')}</nav>`;
+    <nav class="abas seis">${aba('hoje', '🏠', 'Hoje')}${aba('premios', '🎁', 'Prémios')}${aba('tempo', '⏰', 'Tempo')}${aba('jogos', '🎮', 'Jogos')}${aba('boneco', '👕', 'Boneco')}${aba('medalhas', '🏅', 'Medalhas')}</nav>`;
 }
 
 // Corrida: cada um avança para o seu próximo prémio, para a idade não decidir quem vai à frente.
@@ -494,7 +496,7 @@ function cartaoTarefa(c, t, dia, faltam) {
     <button class="icone" data-acao="dizer" data-texto="${esc(t.nome)}" aria-label="Ouvir: ${esc(t.nome)}">${esc(t.icone)}<small>🔈</small></button>
     <h3>${esc(t.nome)}</h3>
     <p class="pontos" aria-label="${plural(t.pontos)}">${pontos}</p>
-    ${c === 'mateus' ? '' : `<p class="detalhe">${CATEGORIAS[t.categoria]} ${t.categoria}${t.minutos ? ` · ${t.minutos} min` : ''}</p>`}
+    <p class="detalhe">${c === 'mateus' ? '' : `${CATEGORIAS[t.categoria]} ${t.categoria}${t.minutos ? ' · ' : ''}`}${t.minutos ? `⏰ ${(reg && minutosDe(reg)) || t.minutos} min` : ''}</p>
     ${faltam ? botaoDescanso(c, t, faltam) : botaoFiz(reg, 'fiz', t.id)}</article>`;
 }
 
@@ -582,7 +584,7 @@ function paisAprovar() {
   if (!regs.length && !res.length) return '<p class="vazio">Nada à espera. 🎉</p>';
   const botoes = (tipo, id) => `<div class="botoes"><button class="bt claro" data-acao="recusar-${tipo}" data-id="${esc(id)}">Recusar</button><button class="bt forte" data-acao="aprovar-${tipo}" data-id="${esc(id)}">Aprovar</button></div>`;
   return `${res.length ? `<section class="folha"><h2>Prémios pedidos</h2>${res.map(r => `<div class="linha"><span class="ic">${esc(r.icone)}</span><div><b>${esc(r.nome)}</b><br><small>${quem(r.crianca)} · custa ${r.custo} · saldo ${saldo(r.crianca)}</small></div>${botoes('resgate', r.id)}</div>`).join('')}</section>` : ''}
-    ${regs.length ? `<section class="folha"><h2>Tarefas feitas</h2>${regs.map(r => `<div class="linha"><span class="ic">${esc(r.icone)}</span><div><b>${esc(r.nome)}</b><br><small>${quem(r.crianca)} · ${esc(dataBonita(r.data))} · ${r.tipo === 'desafio' ? 'desafio da semana' : plural(r.pontos)}</small></div>${botoes('registo', r.id)}</div>`).join('')}
+    ${regs.length ? `<section class="folha"><h2>Tarefas feitas</h2>${regs.map(r => `<div class="linha"><span class="ic">${esc(r.icone)}</span><div><b>${esc(r.nome)}</b><br><small>${quem(r.crianca)} · ${esc(dataBonita(r.data))} · ${r.tipo === 'desafio' ? 'desafio da semana' : `${plural(r.pontos)} · ⏰ ${minutosDe(r)} min`}</small></div>${botoes('registo', r.id)}</div>`).join('')}
       <button class="bt forte largo" data-acao="aprovar-todas">Aprovar todas as tarefas (${regs.length})</button></section>` : ''}`;
 }
 
@@ -603,10 +605,10 @@ function paisHistorico() {
     ...E.resgates.map(r => ({ ...r, valor: -r.custo, lista: 'resgate' })),
   ].sort((a, b) => b.data.localeCompare(a.data));
   const dias = [...new Set(itens.map(i => i.data))];
-  return `<section class="folha"><div class="totais">${Object.keys(CRIANCAS).map(c => `<p>${quem(c)}: <b>${plural(saldo(c))}</b></p>`).join('')}</div>
-    <div class="botoes"><button class="bt claro" data-acao="tarefa-esquecida">➕ Tarefa esquecida</button><button class="bt claro" data-acao="ajuste">± Acertar pontos</button></div></section>
+  return `<section class="folha"><div class="totais">${Object.keys(CRIANCAS).map(c => `<p>${quem(c)}: <b>${plural(saldo(c))}</b> · ⏰ <b>${banco(c)} min</b> <small>(hoje usou ${usadosHoje(c)})</small></p>`).join('')}</div>
+    <div class="botoes"><button class="bt claro" data-acao="tarefa-esquecida">➕ Tarefa esquecida</button><button class="bt claro" data-acao="ajuste">± Acertar pontos ou minutos</button></div></section>
     ${dias.map(d => `<section class="folha"><h2>${esc(dataBonita(d))}</h2>${itens.filter(i => i.data === d).map(i => `<div class="linha"><span class="ic">${esc(i.icone)}</span>
-      <div><b>${esc(i.nome)}</b><br><small>${quem(i.crianca)}${i.estado === 'pendente' ? ' · ⏳ à espera' : ''}${i.lista === 'resgate' ? ' · prémio' : ''}</small></div>
+      <div><b>${esc(i.nome)}</b><br><small>${quem(i.crianca)}${i.estado === 'pendente' ? ' · ⏳ à espera' : ''}${i.lista === 'resgate' ? ' · prémio' : ''}${i.lista === 'registo' && minutosDe(i) ? ` · ⏰ ${minutosDe(i)} min` : ''}</small></div>
       <b class="valor ${i.valor < 0 ? 'menos' : ''}">${i.valor > 0 ? '+' : ''}${i.valor}</b>
       ${i.tipo === 'bonus' ? '<small class="auto">automático</small>' : `<div class="botoes">${i.lista === 'registo' && i.tipo !== 'desafio' ? `<button class="bt claro" data-acao="corrigir" data-id="${esc(i.id)}">Corrigir</button>` : ''}<button class="bt claro" data-acao="apagar-${i.lista}" data-id="${esc(i.id)}" aria-label="Apagar ${esc(i.nome)}">🗑️</button></div>`}</div>`).join('')}</section>`).join('') || '<p class="vazio">Ainda não há nada no histórico.</p>'}`;
 }
@@ -615,8 +617,9 @@ function paisCopia() {
   return `<section class="folha"><h2>Cópia de segurança</h2><p>Os pontos ficam só neste dispositivo. Exporta uma cópia de vez em quando.</p>
       <div class="botoes"><button class="bt forte" data-acao="exportar">⬇️ Exportar</button><label class="bt claro">⬆️ Importar<input type="file" data-ficheiro="copia" accept=".json,application/json" hidden></label></div></section>
     <section class="folha"><h2>Jogos</h2><label>Jogadas por dia, no máximo (cada ${TAREFAS_POR_JOGADA} tarefas feitas dão 1)<select data-opcao="max-jogadas">${opcoes([0, 1, 2, 3, 4, 5, 6].map(n => [n, n ? String(n) : 'Sem jogos']), E.maxJogadas)}</select></label></section>
+    <section class="folha"><h2>Minutos de TV e de jogo com o boneco</h2><label>Máximo por dia, para cada um<select data-opcao="max-ecra">${opcoes([0, 15, 30, 45, 60, 90, 120].map(n => [n, n ? `${n} minutos` : 'Desligado']), E.maxEcra)}</select></label></section>
     <section class="folha"><h2>PIN</h2><button class="bt claro" data-acao="mudar-pin">Mudar o PIN</button></section>
-    <section class="folha"><h2>Recomeçar</h2><p>Apaga pontos, resgates, medalhas e bonecos. As tarefas e os prémios ficam.</p><button class="bt perigo" data-acao="recomecar">Apagar os pontos</button></section>`;
+    <section class="folha"><h2>Recomeçar</h2><p>Apaga pontos, minutos, resgates, medalhas e bonecos. As tarefas e os prémios ficam.</p><button class="bt perigo" data-acao="recomecar">Apagar os pontos</button></section>`;
 }
 
 async function editarTarefa(id) {
@@ -662,19 +665,21 @@ async function tarefaEsquecida() {
   guardar(); mostrar();
 }
 async function ajuste() {
-  const v = await abrirJanela(`<h2>Acertar pontos</h2><label>Quem<select name="crianca">${opcoes(Object.entries(CRIANCAS).map(([c, p]) => [c, p.nome]))}</select></label>
-    <label>Pontos (usa − para tirar)<input name="pontos" type="number" min="-999" max="999" required></label>
+  const v = await abrirJanela(`<h2>Acertar pontos ou minutos</h2><label>Quem<select name="crianca">${opcoes(Object.entries(CRIANCAS).map(([c, p]) => [c, p.nome]))}</select></label>
+    <div class="duas"><label>Pontos (− para tirar)<input name="pontos" type="number" min="-999" max="999" value="0" required></label>
+    <label>Minutos (− para tirar)<input name="minutos" type="number" min="-999" max="999" value="0" required></label></div>
     <label>Motivo<input name="nome" required maxlength="80"></label>`);
-  if (!v || !inteiro(v.pontos)) return;
-  E.registos.push({ id: novoId(), tipo: 'ajuste', crianca: v.crianca, data: hoje(), refId: '', nome: v.nome.trim(), icone: '✏️', categoria: '', pontos: inteiro(v.pontos), estado: 'aprovado' });
+  if (!v || (!inteiro(v.pontos) && !inteiro(v.minutos))) return;
+  E.registos.push({ id: novoId(), tipo: 'ajuste', crianca: v.crianca, data: hoje(), refId: '', nome: v.nome.trim(), icone: '✏️', categoria: '', pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), estado: 'aprovado' });
   guardar(); mostrar();
 }
 async function corrigir(id) {
   const r = E.registos.find(x => x.id === id); if (!r) return;
   const v = await abrirJanela(`<h2>Corrigir</h2><p>${esc(r.icone)} ${esc(r.nome)} · ${CRIANCAS[r.crianca].nome}</p>
-    <label>Pontos<input name="pontos" type="number" min="-999" max="999" value="${r.pontos}" required></label>`);
+    <div class="duas"><label>Pontos<input name="pontos" type="number" min="-999" max="999" value="${r.pontos}" required></label>
+    <label>Minutos<input name="minutos" type="number" min="-999" max="999" value="${minutosDe(r)}" required></label></div>`);
   if (!v) return;
-  r.pontos = inteiro(v.pontos); guardar(); mostrar();
+  r.pontos = inteiro(v.pontos); r.minutos = inteiro(v.minutos); guardar(); mostrar();
 }
 
 /* ============ Cópia de segurança ============ */
@@ -706,11 +711,12 @@ function lerCopia(texto) {
     tarefas: lerTarefas(d.tarefas), premios: lerPremios(d.premios), dias: lerDias(d.dias),
     assinaturas: d.assinaturas || {}, editado: { tarefas: !!d.editado?.tarefas, premios: !!d.editado?.premios },
     registos: exigirLista(d.registos, 'registos').filter(bom).filter(r => ['tarefa', 'bonus', 'desafio', 'ajuste'].includes(r.tipo))
-      .map(r => ({ id: texto2(r.id) || novoId(), tipo: r.tipo, crianca: r.crianca, data: r.data, refId: texto2(r.refId), nome: texto2(r.nome), icone: texto2(r.icone), categoria: texto2(r.categoria), pontos: inteiro(r.pontos), estado: r.estado })),
+      .map(r => ({ id: texto2(r.id) || novoId(), tipo: r.tipo, crianca: r.crianca, data: r.data, refId: texto2(r.refId), nome: texto2(r.nome), icone: texto2(r.icone), categoria: texto2(r.categoria), pontos: inteiro(r.pontos), ...(r.minutos == null ? {} : { minutos: inteiro(r.minutos) }), estado: r.estado })),
     resgates: exigirLista(d.resgates, 'resgates').filter(bom)
       .map(r => ({ id: texto2(r.id) || novoId(), crianca: r.crianca, premioId: texto2(r.premioId), nome: texto2(r.nome), icone: texto2(r.icone), custo: inteiro(r.custo), data: r.data, estado: r.estado })),
     visto: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { medalhas: Array.isArray(d.visto?.[c]?.medalhas) ? d.visto[c].medalhas.map(String) : [], ganhos: inteiro(d.visto?.[c]?.ganhos) }])),
     criados: lerCriados(d.criados), visual: lerVisual(d.visual, lerCriados(d.criados)), jogos: lerJogos(d.jogos), maxJogadas: Math.min(6, Math.max(0, inteiro(d.maxJogadas ?? 3, 3))),
+    tempo: lerTempo(d.tempo), maxEcra: Math.min(240, Math.max(0, inteiro(d.maxEcra ?? 60, 60))),
   };
 }
 
@@ -724,9 +730,9 @@ async function importar(ficheiro) {
 
 /* ============ Ações ============ */
 
-function registar(c, t, data, estado) {
+function registar(c, t, data, estado, minutos = t?.minutos) {
   if (!t || registoDaTarefa(c, t.id, data)) return false;   // uma vez por dia por criança
-  const r = { id: novoId(), tipo: 'tarefa', crianca: c, data, refId: t.id, nome: t.nome, icone: t.icone, categoria: t.categoria, pontos: t.pontos, estado };
+  const r = { id: novoId(), tipo: 'tarefa', crianca: c, data, refId: t.id, nome: t.nome, icone: t.icone, categoria: t.categoria, pontos: t.pontos, minutos: inteiro(minutos), estado };
   E.registos.push(r); depoisDeMudar(r);
   return true;
 }
@@ -741,7 +747,7 @@ function aprovarRegisto(id) {
 
 const ACOES = {
   entrar(id) { ir('hoje', { crianca: id }); novidades(id); },
-  ...ACOES_ARMARIO, ...ACOES_JOGOS,
+  ...ACOES_ARMARIO, ...ACOES_JOGOS, ...ACOES_TEMPO,
   sair() { ir('perfis'); },
   perfis() { pinEscrito = ''; ir('perfis'); },
   aba(id) { ir(id, { crianca: ecra.crianca }); },
@@ -750,10 +756,12 @@ const ACOES = {
   dizer(_, el) { dizer(el.dataset.texto); },
 
   descanso(_, el) { avisar(`😴 ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
-  fiz(id) {
-    const t = tarefasDoDia(ecra.crianca, hoje()).find(x => x.id === id);
-    if (aDescansar(ecra.crianca)[id]) return mostrar();
-    if (!registar(ecra.crianca, t, hoje(), 'pendente')) return mostrar();
+  async fiz(id) {
+    const c = ecra.crianca, t = tarefasDoDia(c, hoje()).find(x => x.id === id);
+    if (!t || aDescansar(c)[id]) return mostrar();
+    const minutos = t.obrigatoria ? await perguntarMinutos(c, t) : t.minutos;
+    if (minutos === null) return;
+    if (!registar(c, t, hoje(), 'pendente', minutos)) return mostrar();
     guardar(); mostrar(); tocar(SOM_FEITO); festa(t.pontos * 2);
   },
   'fiz-desafio'(id) {
@@ -812,7 +820,7 @@ const ACOES_PAIS = {
   async recomecar() {
     if (!await confirmar('Apagar todos os pontos?', 'Não dá para voltar atrás, a não ser com uma cópia exportada.', 'Apagar tudo', true)) return;
     const limpo = estadoVazio();
-    E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.criados = limpo.criados; E.jogos = limpo.jogos; guardar(); mostrar();
+    E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.criados = limpo.criados; E.jogos = limpo.jogos; E.tempo = limpo.tempo; guardar(); mostrar();
   },
 };
 
@@ -828,6 +836,7 @@ $('#app').addEventListener('submit', ev => {
 });
 $('#app').addEventListener('change', async ev => {
   if (ev.target.dataset.opcao === 'max-jogadas') { E.maxJogadas = inteiro(ev.target.value, 3); guardar(); avisar('🎮 Guardado'); return; }
+  if (ev.target.dataset.opcao === 'max-ecra') { E.maxEcra = inteiro(ev.target.value, 60); guardar(); avisar('⏰ Guardado'); return; }
   const tipo = ev.target.dataset.ficheiro, escolhidos = [...(ev.target.files || [])];
   if (!tipo || !escolhidos.length) return;
   ev.target.value = '';
@@ -849,11 +858,14 @@ function comecar() {
 
 // Ao sair da app, fecha o modo pais. Ao voltar noutro dia, atualiza a lista.
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && ecra.nome === 'arcade') { guardarRecorde(); pararTempo(ecra.crianca); ir('tempo', { crianca: ecra.crianca }); return; }
   if (document.hidden) { if (ecra.nome === 'pais' && !janela.open) ecra.saiu = Date.now(); return; }
   if (ecra.nome === 'pais' && ecra.saiu && Date.now() - ecra.saiu > 60000) ir('perfis');
   else if (diaMostrado !== hoje() && !janela.open) mostrar();
 });
 setInterval(() => { if (diaMostrado !== hoje() && !janela.open && ecra.crianca) mostrar(); }, 30000);
+
+setInterval(verTempo, 1000);
 
 carregarFicheiros().then(comecar);
 navigator.storage?.persist?.();
