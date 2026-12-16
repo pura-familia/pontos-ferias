@@ -254,6 +254,24 @@ form label.visto, .janela label.visto, #janela label.visto { display: flex; alig
 .totais { display: flex; gap: 6px 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .totais p + p { margin: 0; }
 
+/* Relatório do dia */
+.dia-relatorio { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.dia-relatorio h2 { margin: 0; text-align: center; }
+.dia-relatorio h2::first-letter { text-transform: uppercase; }
+.relatorio button:disabled { opacity: .35; }
+.relatorio table { width: 100%; border-collapse: collapse; margin: 12px 0; table-layout: fixed; }
+.relatorio th, .relatorio td { padding: 10px 6px; border-top: 1px solid var(--linha); text-align: center; vertical-align: top; overflow-wrap: anywhere; }
+.relatorio th:first-child { text-align: left; width: 40%; font-weight: 600; }
+.relatorio thead th { border-top: 0; font-weight: 800; }
+.relatorio tbody tr:nth-child(odd) { background: rgb(0 0 0 / .035); }
+.relatorio tfoot { background: var(--cor-clara); }
+.relatorio tfoot tr:first-child > * { border-top: 3px solid var(--cor); }
+.relatorio td div + div { margin-top: 6px; }
+.relatorio td span, .relatorio td b { white-space: nowrap; }
+.relatorio .nada { color: var(--suave); }
+.sem-nada { text-align: center; padding: 32px 0; }
+@media (max-width: 480px) { .relatorio { padding: 14px 10px; font-size: .88rem; } .relatorio td small { display: block; } }
+
 dialog { border: 0; border-radius: var(--raio); padding: 22px; width: min(480px, calc(100vw - 24px)); max-height: 92vh; margin: auto; background: var(--folha); color: var(--tinta); }
 dialog::backdrop { background: rgb(8 20 32 / .65); }
 dialog form { display: grid; gap: 14px; }
