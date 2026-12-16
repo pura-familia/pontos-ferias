@@ -13,7 +13,7 @@ Funciona no tablet ou no telemóvel, sem internet depois da primeira abertura.
    - **iPad ou iPhone (Safari):** Partilhar → *Adicionar ao ecrã principal*.
 5. Abre pelo ícone novo, ainda com internet, e cria o PIN dos pais.
 
-O site fica público: não uses apelidos, moradas nem fotografias. Os pontos não são publicados, ficam só no dispositivo.
+O site fica público: não uses apelidos, moradas nem fotografias. Os pontos não são publicados.
 
 ## Regras
 
@@ -42,7 +42,7 @@ Duas formas:
 
 - **Na app:** Modo pais → Tarefas ou Prémios.
 - **Nos ficheiros da pasta `dados`**, editados no GitHub. A app atualiza-se na abertura seguinte com internet.
-  Se já tiveres mexido na app, ela pergunta no modo pais antes de usar os ficheiros.
+  Entra o que for novo; as tarefas e os prémios que os pais criaram, mudaram ou apagaram na app ficam como estão.
 
 | Ficheiro | O que tem |
 |---|---|
@@ -50,9 +50,15 @@ Duas formas:
 | `premios.json` | nome, custo, para, ícone |
 | `dias.json` | dias com e sem TPC, tema fun do dia, desafios da semana e valores dos bónus |
 
+## Vários aparelhos
+
+Em Modo pais → **Cópia e PIN** → **Ligar aparelhos**, cria o código da família num aparelho e escreve-o nos outros.
+Os dados ficam no Firebase (projeto `pontos-ferias`, servidor na Bélgica) e só quem tem o código lhes chega. **Nunca ponhas o código no GitHub.**
+Sem internet a app funciona na mesma e junta tudo quando a rede voltar: em cada coisa, vale a mudança mais recente.
+Cada aparelho tem o seu PIN.
+
 ## Cópia de segurança
 
-Os pontos ficam **só nesse dispositivo**. Usem os dois o mesmo, senão um não vê o progresso do outro.
 Em Modo pais → **Cópia e PIN**, exporta de vez em quando. Para mudar de tablet, importa lá esse ficheiro.
 
 O PIN só trava as crianças, não é segurança a sério. Se o esqueceres, tens de apagar os dados da app
