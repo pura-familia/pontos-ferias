@@ -32,6 +32,7 @@ O site fica público: não uses apelidos, moradas nem fotografias. Os pontos nã
   Mateus: contar, letras, sequências e memória. Catarina: tabuada, problemas, ortografia e memória em inglês.
 - **Minutos:** cada tarefa aprovada dá os seus minutos (na leitura, a criança diz quantos minutos leu). Gastam-se em blocos de 5, 10, 15 ou 30: ver TV ou jogar com o boneco. Máximo de 60 por dia para cada um (muda em Modo pais → Cópia e PIN). Não gastam pontos. Parar antes do fim guarda o resto.
 - **Relatório do dia:** em Modo pais → Relatório, a Catarina e o Mateus lado a lado, uma linha por atividade e por ordem de hora (a hora em que carregaram em *Fiz!*).
+- **Tipos de tarefas:** por baixo do relatório, um gráfico compara as tarefas atribuídas e feitas de cada um, por categoria (este dia, até hoje ou férias todas).
 - A corrida mostra o avanço de cada um até ao seu próximo prémio, não o total de pontos.
 
 ## Mudar tarefas, prémios e dias
