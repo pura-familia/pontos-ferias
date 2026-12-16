@@ -31,6 +31,8 @@ O site fica público: não uses apelidos, moradas nem fotografias. Os pontos nã
 - **Jogos educativos:** cada 2 tarefas feitas no dia dão 1 jogada, até 3 por dia (muda em Modo pais → Cópia e PIN). Não dão pontos.
   Mateus: contar, letras, sequências e memória. Catarina: tabuada, problemas, ortografia e memória em inglês.
 - **Minutos:** cada tarefa aprovada dá os seus minutos (na leitura, a criança diz quantos minutos leu). Gastam-se em blocos de 5, 10, 15 ou 30: ver TV ou jogar com o boneco. Máximo de 60 por dia para cada um (muda em Modo pais → Cópia e PIN). Não gastam pontos. Parar antes do fim guarda o resto.
+- **Plano do dia:** hora a hora, das 10h às 21h. Em cada hora, cada um escolhe uma de até 3 tarefas e o resto da hora é para brincar livre; às 13h, 15h e 18h não há tarefas. Eles veem-no em *Hoje*. Em Modo pais → Plano, os pais mudam cada hora (tipo e tarefas, só nesse dia ou sempre), dizem se estão a trabalhar ou com eles. Enquanto trabalham, evitam-se as tarefas com `"adulto": true`, que precisam de um adulto a participar.
+- **Antes das 10h** não se marcam tarefas (`HORA_INICIO` em `js/plano.js`).
 - **Relatório do dia:** em Modo pais → Relatório, a Catarina e o Mateus lado a lado, uma linha por atividade e por ordem de hora (a hora em que carregaram em *Fiz!*).
 - **Tarefas que existem:** por baixo do relatório, um gráfico com quantas tarefas há na lista em cada categoria, para manter o equilíbrio.
 - **Tipos de tarefas:** a seguir, um gráfico compara as tarefas atribuídas e feitas de cada um, por categoria (este dia, até hoje ou férias todas).
