@@ -18,7 +18,11 @@ let estadoSinc = '';        // '', 'ligar', 'ok', 'sem-rede', 'recusado'
 function lerSinc() {
   try {
     const g = JSON.parse(localStorage.getItem(CHAVE_SINC));
-    if (g && codigoCerto(g.codigo) && g.meta) return g;
+    if (g && codigoCerto(g.codigo) && g.meta) {
+      // O que uma versão antiga da app não percebeu volta a ser lido.
+      for (const [k, x] of Object.entries(g.meta)) if (x.i) delete g.meta[k];
+      return g;
+    }
   } catch (erro) { console.error('Ligação ilegível', erro); }
   return { codigo: '', meta: {}, ultima: 0 };
 }
@@ -38,6 +42,8 @@ function achatar() {
     por('v', c, E.visual[c]); por('c', c, E.criados[c]); por('j', c, E.jogos[c]); por('k', c, E.tempo[c].recordes);
     for (const { avisado, ...g } of E.tempo[c].gastos) por('u', `${c}~${g.id}`, { c, ...g });
   }
+  for (const [data, x] of Object.entries(E.plano.dias)) por('d', data, x);
+  por('x', 'horas', E.plano.sempre);
   por('x', 'cfg', { maxJogadas: E.maxJogadas, maxEcra: E.maxEcra });
   return r;
 }
@@ -92,7 +98,7 @@ function juntarRemoto(mapa, completo) {
 }
 
 function aplicarRemoto(mudou) {
-  const por = { r: [], g: [], t: [], p: [], u: [], v: {}, c: {}, j: {}, k: {}, x: {} };
+  const por = { r: [], g: [], t: [], p: [], u: [], d: {}, v: {}, c: {}, j: {}, k: {}, x: {} };
   for (const [k, x] of Object.entries(S.meta)) {
     if (x.j === null) continue;
     const [tipo, id] = k.split('~');
@@ -106,13 +112,13 @@ function aplicarRemoto(mudou) {
   try {
     n = lerCopia(JSON.stringify({
       ...E, app: 'pontos-ferias', registos: por.r, resgates: por.g, tarefas: ordenar(por.t, E.tarefas), premios: ordenar(por.p, E.premios),
-      visual: { ...E.visual, ...por.v }, criados: { ...E.criados, ...por.c }, jogos: { ...E.jogos, ...por.j },
+      visual: { ...E.visual, ...por.v }, criados: { ...E.criados, ...por.c }, jogos: { ...E.jogos, ...por.j }, plano: { dias: por.d, sempre: por.x.horas ?? E.plano.sempre },
       tempo: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { gastos: por.u.filter(g => g.c === c).sort((a, b) => a.inicio - b.inicio), recordes: por.k[c] || E.tempo[c].recordes }])),
       maxJogadas: por.x.cfg?.maxJogadas ?? E.maxJogadas, maxEcra: por.x.cfg?.maxEcra ?? E.maxEcra,
     }));
   } catch (erro) { console.error('Não consegui juntar', erro); return; }
   n.registos.sort((a, b) => momento(a) - momento(b));
-  for (const f of ['registos', 'resgates', 'tarefas', 'premios', 'visual', 'criados', 'jogos', 'tempo', 'maxJogadas', 'maxEcra']) E[f] = n[f];
+  for (const f of ['registos', 'resgates', 'tarefas', 'premios', 'visual', 'criados', 'jogos', 'tempo', 'plano', 'maxJogadas', 'maxEcra']) E[f] = n[f];
 
   // A partir daqui, o que está na app é o ponto de partida: só o que mudar a seguir conta como novo.
   const a = achatar();
@@ -209,7 +215,7 @@ const ACOES_SINC = {
     if (!mapa) return avisar('⚠️ Esse código não existe. Vê se está bem escrito.');
     if (v.modo === 'trocar') {
       if (!await confirmar('Apagar o que está neste aparelho?', 'Os pontos, minutos e tarefas criadas só aqui perdem-se. Fica o que está na família.', 'Apagar e ligar', true)) return;
-      aAplicar = true; Object.assign(E, { registos: [], resgates: [], tarefas: [], premios: [], tempo: tempoInicial() }); guardar(); aAplicar = false;
+      aAplicar = true; Object.assign(E, { registos: [], resgates: [], tarefas: [], premios: [], tempo: tempoInicial(), plano: planoVazio() }); guardar(); aAplicar = false;
     }
     S = { codigo, meta: v.modo === 'trocar' ? {} : metaInicial(), ultima: 0 };
     juntarRemoto(mapa, true); guardarSinc(); ligarSinc(); mostrar(); avisar('✅ Aparelho ligado!');

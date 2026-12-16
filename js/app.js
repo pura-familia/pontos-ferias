@@ -39,7 +39,7 @@ const dataBonita = iso => deIso(iso).toLocaleDateString('pt-PT', { weekday: 'lon
 
 let E = carregar();
 let ecra = { nome: 'perfis' };
-let diaMostrado = hoje();
+let diaMostrado = hoje(), horaMostrada = horaAgora();
 
 function estadoVazio() {
   return {
@@ -49,14 +49,14 @@ function estadoVazio() {
     registos: [], resgates: [],
     visto: { mateus: { medalhas: [], ganhos: 0 }, catarina: { medalhas: [], ganhos: 0 } },
     visual: visualInicial(), criados: criadosIniciais(), jogos: jogosIniciais(), maxJogadas: 3,
-    tempo: tempoInicial(), maxEcra: 60,
+    tempo: tempoInicial(), maxEcra: 60, plano: planoVazio(),
   };
 }
 
 function carregar() {
   try {
     const guardado = JSON.parse(localStorage.getItem(CHAVE));
-    if (guardado && guardado.v === 1) return { ...estadoVazio(), ...guardado };
+    if (guardado && guardado.v === 1) return { ...estadoVazio(), ...guardado, plano: lerPlano(guardado.plano) };
   } catch (erro) { console.error('Dados guardados ilegíveis', erro); }
   return estadoVazio();
 }
@@ -102,7 +102,7 @@ function lerTarefas(json) {
     para: lerPara(t.para), icone: String(t.icone || '⭐'),
     datas: Array.isArray(t.datas) ? t.datas.filter(eData) : [],
     tpc: t.tpc === true || /^tpc\b/.test(semAcentos(t.nome)),
-    livre: t.livre === true, obrigatoria: t.obrigatoria === true,
+    livre: t.livre === true, obrigatoria: t.obrigatoria === true, adulto: t.adulto === true,
     vezes: Math.min(20, Math.max(1, inteiro(t.vezes, 1))),
   })));
 }
@@ -193,10 +193,10 @@ function tarefasDoDia(c, data) {
    tem de ser feita antes de repetir outras da categoria.
    Ficam de fora a leitura (obrigatória todos os dias), os TPC, o tema do dia, as que se repetem no mesmo dia e as marcadas como livres. */
 const naRotacao = t => !(t.vezes > 1) && !t.livre && !t.obrigatoria && !t.tpc && !t.tema;
-function rotacao(c) {
-  const feitos = registosDe(c).filter(r => r.tipo === 'tarefa' && r.data <= hoje());
+function rotacao(c, dia = hoje()) {
+  const feitos = registosDe(c).filter(r => r.tipo === 'tarefa' && r.data <= dia);
   const volta = {};
-  for (const data of [...new Set([...feitos.map(r => r.data), hoje()])].sort()) {
+  for (const data of [...new Set([...feitos.map(r => r.data), dia])].sort()) {
     const grupos = {};
     for (const t of tarefasDoDia(c, data).filter(naRotacao)) (grupos[t.categoria] ||= []).push(t.id);
     for (const [cat, ids] of Object.entries(grupos)) {
@@ -216,11 +216,11 @@ function rotacao(c) {
   return volta;
 }
 // Para cada tarefa a descansar, as que faltam fazer para ela voltar.
-function aDescansar(c) {
-  const lista = tarefasDoDia(c, hoje()).filter(naRotacao), volta = rotacao(c), r = {};
+function aDescansar(c, dia = hoje()) {
+  const lista = tarefasDoDia(c, dia).filter(naRotacao), volta = rotacao(c, dia), r = {};
   for (const t of lista) {
     const v = volta[t.categoria];
-    if (registoDaTarefa(c, t.id, hoje()) || v.divida.has(t.id)) continue;
+    if (registoDaTarefa(c, t.id, dia) || v.divida.has(t.id)) continue;
     const grupo = lista.filter(x => x.categoria === t.categoria);
     const faltam = v.feitas.has(t.id) ? grupo.filter(x => !v.feitas.has(x.id))
       : v.alguma.has(t.id) ? grupo.filter(x => v.divida.has(x.id)) : [];
@@ -390,7 +390,7 @@ const opcoes = (lista, escolhida) => lista.map(([v, t]) => `<option value="${esc
 /* ============ Ecrãs ============ */
 
 function mostrar() {
-  diaMostrado = hoje();
+  diaMostrado = hoje(); horaMostrada = horaAgora();
   document.body.className = [aplicarTema(), ecra.crianca ? `perfil-${ecra.crianca}` : '', ecra.nome === 'pais' ? 'modo-pais' : ''].join(' ');
   const html = {
     inicio: ecraInicio, ficheiros: ecraFicheiros, perfis: ecraPerfis, hoje: ecraHoje,
@@ -476,6 +476,7 @@ function ecraHoje() {
   const cats = categoriasDoDia(c, dia), seq = sequencia(c);
 
   return `${topo(c, 'hoje')}
+  ${cartaoPlano(c, dia, descanso)}
   <div class="painel">
     <section class="folha resumo">
       ${pequeno ? '' : `<p class="data">${esc(dataBonita(dia))}</p>`}
@@ -597,12 +598,12 @@ function tecla(n) {
   else { mostrar(); $('.pin').classList.add('errado'); avisar('PIN errado'); }
 }
 
-const ABAS_PAIS = { aprovar: '✅ Aprovar', relatorio: '📊 Relatório', tarefas: '📋 Tarefas', premios: '🎁 Prémios', historico: '🕘 Histórico', copia: '💾 Cópia e PIN' };
+const ABAS_PAIS = { aprovar: '✅ Aprovar', plano: '🗓️ Plano', relatorio: '📊 Relatório', tarefas: '📋 Tarefas', premios: '🎁 Prémios', historico: '🕘 Histórico', copia: '💾 Cópia e PIN' };
 const porAprovar = () => E.registos.filter(r => r.estado === 'pendente').length + E.resgates.filter(r => r.estado === 'pendente').length;
 
 function ecraPais() {
   const n = porAprovar();
-  const corpo = { aprovar: paisAprovar, relatorio: paisRelatorio, tarefas: paisTarefas, premios: paisPremios, historico: paisHistorico, copia: paisCopia }[ecra.aba]();
+  const corpo = { aprovar: paisAprovar, plano: paisPlano, relatorio: paisRelatorio, tarefas: paisTarefas, premios: paisPremios, historico: paisHistorico, copia: paisCopia }[ecra.aba]();
   return `<header class="topo"><button class="voltar" data-acao="perfis">🔒<small>sair</small></button><h1>Modo pais</h1></header>
     <nav class="abas">${Object.entries(ABAS_PAIS).map(([id, t]) => `<button data-acao="aba-pais" data-id="${id}" class="${ecra.aba === id ? 'ativa' : ''}">${t}${id === 'aprovar' && n ? ` (${n})` : ''}</button>`).join('')}</nav>
     ${errosFicheiros.length && navigator.onLine ? `<section class="folha alerta"><p>⚠️ Ficheiros com problemas (a app continua com a última versão boa):</p><ul class="erros">${errosFicheiros.map(e => `<li>${esc(e)}</li>`).join('')}</ul></section>` : ''}
@@ -756,9 +757,10 @@ async function editarTarefa(id) {
     <label>🔁 Vezes por dia (máximo)<input name="vezes" type="number" min="1" max="20" value="${t.vezes || 1}" required></label></div>
     <label>Só nestas datas (vazio = todos os dias)<input name="datas" value="${t.datas.join(', ')}" placeholder="2026-12-23, 2026-12-24" pattern="\\s*(\\d{4}-\\d{2}-\\d{2}\\s*(,\\s*\\d{4}-\\d{2}-\\d{2}\\s*)*)?"></label>
     <label class="visto"><input type="checkbox" name="livre" ${t.livre ? 'checked' : ''}> Pode repetir todos os dias (fica fora da rotação)</label>
-    <label class="visto"><input type="checkbox" name="obrigatoria" ${t.obrigatoria ? 'checked' : ''}> Obrigatória todos os dias, como a leitura</label>`);
+    <label class="visto"><input type="checkbox" name="obrigatoria" ${t.obrigatoria ? 'checked' : ''}> Obrigatória todos os dias, como a leitura</label>
+    <label class="visto"><input type="checkbox" name="adulto" ${t.adulto ? 'checked' : ''}> Precisa de um adulto a participar</label>`);
   if (!v) return;
-  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria, vezes: Math.min(20, Math.max(1, inteiro(v.vezes, 1))) };
+  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria, adulto: !!v.adulto, vezes: Math.min(20, Math.max(1, inteiro(v.vezes, 1))) };
   if (id) Object.assign(t, nova); else E.tarefas.push({ id: novoId(), tpc: false, ...nova });
   E.editado.tarefas = true; guardar(); mostrar();
 }
@@ -839,7 +841,7 @@ function lerCopia(texto) {
       .map(r => ({ id: texto2(r.id) || novoId(), crianca: r.crianca, premioId: texto2(r.premioId), nome: texto2(r.nome), icone: texto2(r.icone), custo: inteiro(r.custo), data: r.data, estado: r.estado })),
     visto: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { medalhas: Array.isArray(d.visto?.[c]?.medalhas) ? d.visto[c].medalhas.map(String) : [], ganhos: inteiro(d.visto?.[c]?.ganhos) }])),
     criados: lerCriados(d.criados), visual: lerVisual(d.visual, lerCriados(d.criados)), jogos: lerJogos(d.jogos), maxJogadas: Math.min(6, Math.max(0, inteiro(d.maxJogadas ?? 3, 3))),
-    tempo: lerTempo(d.tempo), maxEcra: Math.min(240, Math.max(0, inteiro(d.maxEcra ?? 60, 60))),
+    plano: lerPlano(d.plano), tempo: lerTempo(d.tempo), maxEcra: Math.min(240, Math.max(0, inteiro(d.maxEcra ?? 60, 60))),
   };
 }
 
@@ -869,6 +871,10 @@ function aprovarRegisto(id) {
 }
 
 let ultimoFiz = { id: '', quando: 0 };
+function cedo(c) {
+  const texto = `As tarefas começam às ${HORA_INICIO}h. Agora é para brincar!`;
+  avisar(`🌞 ${texto}`); if (c === 'mateus') dizer(texto);
+}
 const ACOES = {
   entrar(id) { ir('hoje', { crianca: id }); novidades(id); },
   ...ACOES_ARMARIO, ...ACOES_JOGOS, ...ACOES_TEMPO,
@@ -880,10 +886,12 @@ const ACOES = {
   dizer(_, el) { dizer(el.dataset.texto); },
 
   tipo(id) { ecra.tipo = Object.hasOwn(CATEGORIAS, id) ? id : ''; mostrar(); if (ecra.crianca === 'mateus') dizer(id || 'Todas'); },
+  'hora-plano'(_, el) { avisar(`🗓️ ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
   descanso(_, el) { avisar(`😴 ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
   async fiz(id) {
     const c = ecra.crianca, t = tarefasDoDia(c, hoje()).find(x => x.id === id);
     if (!t || aDescansar(c)[id]) return mostrar();
+    if (aindaCedo()) return cedo(c);
     // Nas tarefas repetidas, toques seguidos sem querer contam só uma vez.
     if (t.vezes > 1 && ultimoFiz.id === c + id && Date.now() - ultimoFiz.quando < 4000) return avisar('⏳ Já contei! Espera um bocadinho.');
     const minutos = t.obrigatoria ? await perguntarMinutos(c, t) : t.minutos;
@@ -895,6 +903,7 @@ const ACOES = {
   'fiz-desafio'(id) {
     const d = desafioAtual(), c = ecra.crianca;
     if (!d || d.id !== id || desafioFeito(c, id)) return mostrar();
+    if (aindaCedo()) return cedo(c);
     E.registos.push({ id: novoId(), tipo: 'desafio', crianca: c, data: hoje(), refId: id, nome: d.nome, icone: d.icone, categoria: '', pontos: 0, estado: 'pendente' });
     guardar(); mostrar(); tocar(SOM_FEITO); festa(8);
   },
@@ -920,7 +929,7 @@ const ACOES = {
 
 // Só funcionam com o modo pais aberto.
 const ACOES_PAIS = {
-  ...ACOES_SINC,
+  ...ACOES_SINC, ...ACOES_PLANO,
   'aba-pais'(id) { ir('pais', { aba: id }); },
   periodo(id) { if (Object.hasOwn(PERIODOS, id)) { ecra.periodo = id; mostrar(); } },
   'dia-relatorio'(id) { if (eData(id) && id <= hoje()) { ecra.dia = id; mostrar(); } },
@@ -987,9 +996,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && ecra.nome === 'arcade') { guardarRecorde(); pararTempo(ecra.crianca); ir('tempo', { crianca: ecra.crianca }); return; }
   if (document.hidden) { if (ecra.nome === 'pais' && !janela.open) ecra.saiu = Date.now(); return; }
   if (ecra.nome === 'pais' && ecra.saiu && Date.now() - ecra.saiu > 60000) ir('perfis');
-  else if (diaMostrado !== hoje() && !janela.open) mostrar();
+  else if ((diaMostrado !== hoje() || (ecra.nome === 'hoje' && horaMostrada !== horaAgora())) && !janela.open) mostrar();
 });
-setInterval(() => { if (diaMostrado !== hoje() && !janela.open && ecra.crianca) mostrar(); }, 30000);
+setInterval(() => { if ((diaMostrado !== hoje() || (ecra.nome === 'hoje' && horaMostrada !== horaAgora())) && !janela.open && ecra.crianca) mostrar(); }, 30000);
 
 setInterval(verTempo, 1000);
 
