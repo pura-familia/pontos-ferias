@@ -632,6 +632,48 @@ function linhasRelatorio(dia) {
   const primeira = l => Math.min(...[...l.mateus, ...l.catarina].map(x => x.quando));
   return [...linhas.values()].sort((a, b) => { const x = primeira(a), y = primeira(b); return x === y ? 0 : x - y; });
 }
+/* Gráfico: quantas tarefas de cada tipo (categoria) teve e fez cada criança.
+   Cada tarefa conta uma vez por dia, mesmo as que se podem repetir. */
+const PERIODOS = { dia: 'Este dia', ate: 'Até hoje', ferias: 'Férias todas' };
+function contarTipos(dias) {
+  const conta = { atribuidas: {}, feitas: {} }, nomes = {};
+  for (const c of Object.keys(CRIANCAS)) {
+    const somar = (qual, cat, nome, icone) => {
+      if (!CATEGORIAS[cat]) return;
+      (conta[qual][c] ||= {})[cat] = (conta[qual][c][cat] || 0) + 1;
+      const n = ((nomes[cat] ||= {})[nome] ||= { icone, atribuidas: { mateus: 0, catarina: 0 }, feitas: { mateus: 0, catarina: 0 } });
+      n[qual][c]++;
+    };
+    for (const d of dias) {
+      for (const t of tarefasDoDia(c, d)) somar('atribuidas', t.categoria, t.nome, t.icone);
+      const vistas = new Set();
+      for (const r of registosDe(c)) if (r.tipo === 'tarefa' && r.data === d && !vistas.has(r.refId)) { vistas.add(r.refId); somar('feitas', r.categoria, r.nome, r.icone); }
+    }
+  }
+  return { conta, nomes };
+}
+function graficoTipos(dia) {
+  const periodo = ecra.periodo || 'ferias', ordem = ['catarina', 'mateus'];
+  const ferias = E.dias.dias.map(d => d.data).sort();
+  const dias = periodo === 'dia' ? [dia] : periodo === 'ate' ? ferias.filter(d => d <= hoje()) : ferias;
+  const { conta, nomes } = contarTipos(dias);
+  const grafico = (titulo, qual) => {
+    const n = (c, k) => conta[qual][c]?.[k] || 0, total = c => Object.keys(CATEGORIAS).reduce((t, k) => t + n(c, k), 0);
+    const maior = Math.max(1, ...ordem.flatMap(c => Object.keys(CATEGORIAS).map(k => n(c, k))));
+    const pct = (c, k) => (total(c) ? Math.round(n(c, k) / total(c) * 100) : 0);
+    return `<h3>${titulo}</h3>${ordem.some(total) ? `<p class="legenda">${ordem.map(c => `<span><i class="cor-${c}"></i>${CRIANCAS[c].nome}: ${total(c)}</span>`).join('')}</p>
+      <div class="tipos">${Object.entries(CATEGORIAS).map(([k, icone]) => `<div class="tipo"><b>${icone} ${k}</b><div class="barras">${ordem.map(c => `<div class="barra-tipo" title="${CRIANCAS[c].nome} · ${k}: ${n(c, k)} de ${total(c)} tarefas (${pct(c, k)}%)">
+        <span class="trilho"><i class="cor-${c}" style="width:${n(c, k) / maior * 100}%"></i></span><span class="num"><b>${pct(c, k)}%</b> <small>${n(c, k)}</small></span></div>`).join('')}</div></div>`).join('')}</div>`
+      : '<p class="detalhe">Ainda sem tarefas neste período.</p>'}`;
+  };
+  return `<section class="folha grafico"><h2>Tipos de tarefas de cada um</h2>
+    <div class="botoes periodos">${Object.entries(PERIODOS).map(([id, t]) => `<button class="bt ${periodo === id ? 'forte' : 'claro'}" data-acao="periodo" data-id="${id}" aria-pressed="${periodo === id}">${t}</button>`).join('')}</div>
+    ${grafico('📋 Atribuídas', 'atribuidas')}${grafico('✅ Feitas', 'feitas')}
+    <p class="detalhe">A percentagem é sobre o total de cada criança; o número pequeno é quantas tarefas. Cada tarefa conta uma vez por dia.</p>
+    <details><summary>Ver as tarefas de cada tipo</summary><table><thead><tr><th scope="col">Tarefa</th>${ordem.map(c => `<th scope="col">${CRIANCAS[c].nome}</th>`).join('')}</tr></thead>
+      ${Object.entries(CATEGORIAS).filter(([k]) => nomes[k]).map(([k, icone]) => `<tbody><tr class="grupo"><th scope="rowgroup" colspan="3">${icone} ${k}</th></tr>${Object.entries(nomes[k]).sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([nome, x]) => `<tr><th scope="row">${esc(x.icone)} ${esc(nome)}</th>${ordem.map(c => `<td>${x.feitas[c]} de ${x.atribuidas[c]}</td>`).join('')}</tr>`).join('')}</tbody>`).join('')}</table><p class="detalhe">Feitas de atribuídas, no período escolhido.</p></details></section>`;
+}
+
 function paisRelatorio() {
   const dia = ecra.dia || hoje(), linhas = linhasRelatorio(dia), ordem = ['catarina', 'mateus'];
   const sinal = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
@@ -651,7 +693,7 @@ function paisRelatorio() {
         ${resumo('Minutos ganhos', c => `${total(c, 'minutos', x => certo(x) && x.minutos > 0)} min`)}
         ${resumo('Minutos usados', c => `${-total(c, 'minutos', x => x.minutos < 0)} min`)}
         ${dia === hoje() ? resumo('Saldo agora', c => `<b>${saldo(c)} ⭐</b><br>${banco(c)} min`) : ''}</tfoot></table>
-      <p class="detalhe">✅ aprovado · ⏳ à espera da tua aprovação</p>` : '<p class="sem-nada">Neste dia ainda não há nada registado.</p>'}</section>`;
+      <p class="detalhe">✅ aprovado · ⏳ à espera da tua aprovação</p>` : '<p class="sem-nada">Neste dia ainda não há nada registado.</p>'}</section>${graficoTipos(dia)}`;
 }
 
 function paisHistorico() {
@@ -853,6 +895,7 @@ const ACOES = {
 // Só funcionam com o modo pais aberto.
 const ACOES_PAIS = {
   'aba-pais'(id) { ir('pais', { aba: id }); },
+  periodo(id) { if (Object.hasOwn(PERIODOS, id)) { ecra.periodo = id; mostrar(); } },
   'dia-relatorio'(id) { if (eData(id) && id <= hoje()) { ecra.dia = id; mostrar(); } },
   'aprovar-registo'(id) { aprovarRegisto(id); guardar(); mostrar(); },
   'aprovar-todas'() { E.registos.filter(r => r.estado === 'pendente').forEach(r => aprovarRegisto(r.id)); guardar(); mostrar(); },
