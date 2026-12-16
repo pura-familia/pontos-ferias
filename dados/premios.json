@@ -1,0 +1,9 @@
+[
+  { "id": "historia-extra",  "nome": "Mais uma história ao deitar", "custo": 10,  "para": "Os dois",  "icone": "🌙" },
+  { "id": "escolher-jantar", "nome": "Escolher o jantar",           "custo": 20,  "para": "Os dois",  "icone": "🍕" },
+  { "id": "noite-cinema",    "nome": "Noite de cinema com pipocas", "custo": 35,  "para": "Os dois",  "icone": "🍿" },
+  { "id": "gelado",          "nome": "Ir comer um gelado",          "custo": 50,  "para": "Os dois",  "icone": "🍦" },
+  { "id": "brinquedo",       "nome": "Um brinquedo pequeno",        "custo": 80,  "para": "Mateus",   "icone": "🚗" },
+  { "id": "livro",           "nome": "Um livro à escolha",          "custo": 80,  "para": "Catarina", "icone": "📚" },
+  { "id": "passeio",         "nome": "Um passeio à tua escolha",    "custo": 120, "para": "Os dois",  "icone": "🎡" }
+]

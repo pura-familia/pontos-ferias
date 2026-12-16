@@ -1,0 +1,34 @@
+{
+  "regras": {
+    "tarefasParaStreak": 3,
+    "bonusDiaCompleto": 3
+  },
+
+  "desafios": [
+    { "id": "semana-1", "de": "2026-12-16", "ate": "2026-12-20", "nome": "Fazer juntos um enfeite de Natal",       "icone": "🎄", "bonus": 5 },
+    { "id": "semana-2", "de": "2026-12-21", "ate": "2026-12-27", "nome": "Preparar uma surpresa para a família",   "icone": "🎁", "bonus": 5 },
+    { "id": "semana-3", "de": "2026-12-28", "ate": "2027-01-03", "nome": "Construir juntos uma cabana de mantas",  "icone": "⛺", "bonus": 5 }
+  ],
+
+  "dias": [
+    { "data": "2026-12-16", "tpc": true },
+    { "data": "2026-12-17", "tpc": true },
+    { "data": "2026-12-18", "tpc": true },
+    { "data": "2026-12-19", "tpc": true },
+    { "data": "2026-12-20", "tpc": false, "tema": { "nome": "Detetive: faz uma caça ao tesouro em casa",   "icone": "🕵️", "categoria": "Brincar",  "pontos": 4, "minutos": 45 } },
+    { "data": "2026-12-21", "tpc": true },
+    { "data": "2026-12-22", "tpc": true },
+    { "data": "2026-12-23", "tpc": true },
+    { "data": "2026-12-24", "tpc": false, "tema": { "nome": "Ajudante do Pai Natal: faz etiquetas para as prendas", "icone": "🎅", "categoria": "Criar", "pontos": 4, "minutos": 30 } },
+    { "data": "2026-12-25", "tpc": false, "tema": { "nome": "Repórter de Natal: entrevista a família",     "icone": "🎤", "categoria": "Criar",    "pontos": 4, "minutos": 30 } },
+    { "data": "2026-12-26", "tpc": true },
+    { "data": "2026-12-27", "tpc": false, "tema": { "nome": "Cientista: faz uma experiência na cozinha",   "icone": "🧪", "categoria": "Aprender", "pontos": 4, "minutos": 45 } },
+    { "data": "2026-12-28", "tpc": true },
+    { "data": "2026-12-29", "tpc": true },
+    { "data": "2026-12-30", "tpc": true },
+    { "data": "2026-12-31", "tpc": false, "tema": { "nome": "Máquina do tempo: escreve uma carta a ti em 2027", "icone": "⏳", "categoria": "Criar", "pontos": 4, "minutos": 30 } },
+    { "data": "2027-01-01", "tpc": false, "tema": { "nome": "Exploradora: faz um passeio e traz 5 descobertas", "icone": "🧭", "categoria": "Mexer", "pontos": 4, "minutos": 45 } },
+    { "data": "2027-01-02", "tpc": true },
+    { "data": "2027-01-03", "tpc": false, "tema": { "nome": "Artista: faz o álbum das férias",             "icone": "🎨", "categoria": "Criar",    "pontos": 4, "minutos": 45 } }
+  ]
+}
