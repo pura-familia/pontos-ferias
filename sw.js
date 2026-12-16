@@ -1,7 +1,7 @@
 // Usa a rede quando há, para apanhar alterações aos ficheiros; sem rede (ou lenta), usa a cópia guardada.
-const CACHE = 'pontos-ferias-3';
+const CACHE = 'pontos-ferias-4';
 const FICHEIROS = [
-  './', 'index.html', 'css/estilo.css', 'js/armario.js', 'js/jogos.js', 'js/app.js', 'manifest.webmanifest',
+  './', 'index.html', 'css/estilo.css', 'js/armario.js', 'js/jogos.js', 'js/tempo.js', 'js/app.js', 'manifest.webmanifest',
   'dados/tarefas.json', 'dados/premios.json', 'dados/dias.json',
   'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png',
 ];
