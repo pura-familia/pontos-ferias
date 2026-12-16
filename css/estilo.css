@@ -69,6 +69,8 @@ button:active, .bt:active { transform: scale(.97); }
 .abas { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
 .abas button { flex: 1 0 auto; min-height: 56px; padding: 8px 14px; border-radius: 18px; background: rgb(255 255 255 / .88); color: var(--tinta); font-weight: 800; }
 .abas button span { margin-right: 6px; }
+.abas.seis { display: grid; grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 1000px) { .abas.seis { grid-template-columns: repeat(6, 1fr); } }
 .abas .ativa { background: var(--cor); color: #fff; }
 
 /* Hoje */
@@ -208,6 +210,26 @@ form label.visto, .janela label.visto, #janela label.visto { display: flex; alig
 .carta.virada { background: var(--folha); color: var(--tinta); }
 .carta.virada.palavra { font-size: clamp(.8rem, 3.4vw, 1.4rem); font-weight: 800; }
 .carta.feita { outline: 4px solid var(--ouro); }
+
+/* Minutos e jogos com o boneco */
+.cofre { display: flex; align-items: center; gap: 16px; }
+.cofre > div { flex: 1; min-width: 0; }
+.cofre b { font-size: 2rem; }
+.cofre em { font-style: normal; color: var(--suave); }
+.cofre .barra { margin-top: 8px; }
+.ouvir-dica { width: 54px; height: 54px; border-radius: 16px; background: var(--cor-clara); font-size: 1.5rem; }
+.usos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.uso { margin: 0; display: grid; justify-items: center; align-content: start; gap: 12px; text-align: center; }
+.uso .grande { font-size: 5rem; }
+.blocos { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.blocos button { min-width: 70px; min-height: 70px; border-radius: 20px; background: var(--cor, #2b5876); color: #fff; display: grid; place-content: center; line-height: 1.1; }
+.blocos b { font-size: 1.6rem; }
+.blocos small { color: inherit; }
+.blocos .sem { background: var(--linha); color: var(--suave); }
+.a-contar { display: grid; justify-items: center; gap: 16px; text-align: center; padding: 32px 18px; }
+.a-contar .fiz { max-width: 360px; }
+.conta { font-size: clamp(4rem, 18vw, 8rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.arcade { display: block; margin: auto; aspect-ratio: 3 / 4; width: min(100%, calc((100dvh - 130px) * .75)); border-radius: var(--raio); background: linear-gradient(#bfe3ff, #f3fbff); touch-action: none; cursor: pointer; }
 
 /* PIN e modo pais */
 .pin-campo { width: 180px; text-align: center; letter-spacing: .5em; font-size: 2rem; }
