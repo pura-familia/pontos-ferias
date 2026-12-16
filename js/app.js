@@ -477,8 +477,17 @@ function ecraHoje() {
     </section>
     ${corrida(c)}
   </div>
-  <section class="tarefas">${tarefas.map(t => cartaoTarefa(c, t, dia, descanso[t.id])).join('') || '<p class="vazio">Hoje não há tarefas. Bom descanso! 😴</p>'}</section>
+  ${filtroTipos(c, tarefas)}
+  <section class="tarefas">${tarefas.filter(t => !ecra.tipo || t.categoria === ecra.tipo).map(t => cartaoTarefa(c, t, dia, descanso[t.id])).join('') || '<p class="vazio">Hoje não há tarefas. Bom descanso! 😴</p>'}</section>
   <div class="painel">${cartaoPremioProximo(c)}${cartaoDesafio(c)}</div>`;
+}
+
+// Com muitas tarefas, escolher um tipo mostra só essas.
+function filtroTipos(c, tarefas) {
+  const tipos = Object.keys(CATEGORIAS).filter(k => tarefas.some(t => t.categoria === k));
+  if (tipos.length < 2) return '';
+  const botao = (id, icone, nome) => `<button data-acao="tipo" data-id="${id}" class="${(ecra.tipo || '') === id ? 'ativa' : ''}" aria-pressed="${(ecra.tipo || '') === id}" aria-label="${nome}"><span>${icone}</span>${c === 'mateus' ? '' : `<small>${nome}</small>`}</button>`;
+  return `<nav class="seccoes filtro" aria-label="Tipos de tarefas">${botao('', '📋', 'Todas')}${tipos.map(k => botao(k, CATEGORIAS[k], k)).join('')}</nav>`;
 }
 
 function botaoFiz(reg, acao, id) {
@@ -657,16 +666,21 @@ function graficoTipos(dia) {
   const ferias = E.dias.dias.map(d => d.data).sort();
   const dias = periodo === 'dia' ? [dia] : periodo === 'ate' ? ferias.filter(d => d <= hoje()) : ferias;
   const { conta, nomes } = contarTipos(dias);
+  conta.existem = Object.fromEntries(ordem.map(c => [c, {}]));
+  for (const c of ordem) for (const t of E.tarefas) if (serve(t, c)) conta.existem[c][t.categoria] = (conta.existem[c][t.categoria] || 0) + 1;
   const grafico = (titulo, qual) => {
     const n = (c, k) => conta[qual][c]?.[k] || 0, total = c => Object.keys(CATEGORIAS).reduce((t, k) => t + n(c, k), 0);
     const maior = Math.max(1, ...ordem.flatMap(c => Object.keys(CATEGORIAS).map(k => n(c, k))));
     const pct = (c, k) => (total(c) ? Math.round(n(c, k) / total(c) * 100) : 0);
     return `<h3>${titulo}</h3>${ordem.some(total) ? `<p class="legenda">${ordem.map(c => `<span><i class="cor-${c}"></i>${CRIANCAS[c].nome}: ${total(c)}</span>`).join('')}</p>
       <div class="tipos">${Object.entries(CATEGORIAS).map(([k, icone]) => `<div class="tipo"><b>${icone} ${k}</b><div class="barras">${ordem.map(c => `<div class="barra-tipo" title="${CRIANCAS[c].nome} · ${k}: ${n(c, k)} de ${total(c)} tarefas (${pct(c, k)}%)">
-        <span class="trilho"><i class="cor-${c}" style="width:${n(c, k) / maior * 100}%"></i></span><span class="num"><b>${pct(c, k)}%</b> <small>${n(c, k)}</small></span></div>`).join('')}</div></div>`).join('')}</div>`
+        <span class="trilho"><i class="cor-${c}" style="width:${n(c, k) / maior * 100}%"></i></span><span class="num">${qual === 'existem' ? `<b>${n(c, k)}</b> <small>${pct(c, k)}%</small>` : `<b>${pct(c, k)}%</b> <small>${n(c, k)}</small>`}</span></div>`).join('')}</div></div>`).join('')}</div>`
       : '<p class="detalhe">Ainda sem tarefas neste período.</p>'}`;
   };
-  return `<section class="folha grafico"><h2>Tipos de tarefas de cada um</h2>
+  return `<section class="folha grafico"><h2>Tarefas que existem, por tipo</h2>
+    <p class="detalhe">Quantas tarefas diferentes há na lista, feitas ou não. Para equilibrar, junta ou apaga em 📋 Tarefas.</p>
+    ${grafico('🗂️ Na lista', 'existem')}</section>
+  <section class="folha grafico"><h2>Tipos de tarefas de cada um</h2>
     <div class="botoes periodos">${Object.entries(PERIODOS).map(([id, t]) => `<button class="bt ${periodo === id ? 'forte' : 'claro'}" data-acao="periodo" data-id="${id}" aria-pressed="${periodo === id}">${t}</button>`).join('')}</div>
     ${grafico('📋 Atribuídas', 'atribuidas')}${grafico('✅ Feitas', 'feitas')}
     <p class="detalhe">A percentagem é sobre o total de cada criança; o número pequeno é quantas tarefas. Cada tarefa conta uma vez por dia.</p>
@@ -854,6 +868,7 @@ const ACOES = {
   som() { E.som = !E.som; guardar(); mostrar(); tocar(SOM_FEITO); },
   dizer(_, el) { dizer(el.dataset.texto); },
 
+  tipo(id) { ecra.tipo = Object.hasOwn(CATEGORIAS, id) ? id : ''; mostrar(); if (ecra.crianca === 'mateus') dizer(id || 'Todas'); },
   descanso(_, el) { avisar(`😴 ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
   async fiz(id) {
     const c = ecra.crianca, t = tarefasDoDia(c, hoje()).find(x => x.id === id);
