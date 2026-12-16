@@ -18,7 +18,7 @@ O site fica público: não uses apelidos, moradas nem fotografias. Os pontos nã
 ## Regras
 
 - As crianças carregam em **Fiz!** e os pontos só contam depois de aprovados no modo pais.
-- Cada tarefa conta uma vez por dia por criança.
+- Cada tarefa conta uma vez por dia por criança. Com `"vezes": 5` (na app, *Vezes por dia*), pode fazer-se até 5 vezes no mesmo dia e fica fora da rotação. Para os dias seguidos e as jogadas conta só como uma.
 - **Mesma oportunidade:** em cada dia, os dois podem ganhar o mesmo total de pontos. Se mudares pontos ou datas das tarefas de um, acerta as do outro.
 - **Rotação:** uma tarefa feita descansa até as outras da mesma categoria, disponíveis nesse dia, estarem feitas. Se saltarem uma que só aparece em certos dias, têm de a fazer quando voltar. Ficam de fora os TPC, o tema do dia e as tarefas com `"livre": true`.
 - **Leitura:** obrigatória todos os dias (`"obrigatoria": true`). Sem ela não contam os dias seguidos nem o dia completo.
