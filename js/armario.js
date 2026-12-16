@@ -114,20 +114,90 @@ const VISUAL_BASE = {
   mateus:   { corpo: 'dino', cabeca: '', olhos: '', roupa: '', mao: '', tema: '' },
   catarina: { corpo: 'raposa', cabeca: '', olhos: '', roupa: '', mao: '', tema: '' },
 };
+/* --- Criar um boneco: cada conjunto de pontos abre mais um lugar --- */
+const VAGAS = [30, 90, 170];
+const CORES = { verde: '#3fb56f', azul: '#4c8df6', turquesa: '#2bbcb3', roxo: '#8c5bd6', rosa: '#ff8fc7', vermelho: '#e4554b', laranja: '#f28a30', amarelo: '#f7cf46', castanho: '#a8744a', cinza: '#9aa5b5', branco: '#fbfbfb', preto: '#3a3f4b' };
+const traco = (d, extra = '') => `<path d="${d}" fill="none" stroke="#1d2b3a" stroke-width="2.6" stroke-linecap="round" ${extra}/>`;
+const PARTES = {
+  cor:     { nome: 'Cor', icone: '🎨', cores: true },
+  barriga: { nome: 'Barriga', icone: '🟡', cores: true },
+  orelhas: { nome: 'Orelhas', icone: '👂', op: {
+    pontudas: { nome: 'Pontudas', f: (a, b) => pontudas(a, b) },
+    redondas: { nome: 'Redondas', f: (a, b) => redondas(a, b) },
+    compridas: { nome: 'De coelho', f: (a, b) => `<ellipse cx="44" cy="14" rx="9" ry="23" fill="${a}" transform="rotate(-10 44 14)"/><ellipse cx="76" cy="14" rx="9" ry="23" fill="${a}" transform="rotate(10 76 14)"/><ellipse cx="44" cy="16" rx="4.500" ry="16" fill="${b}" transform="rotate(-10 44 14)"/><ellipse cx="76" cy="16" rx="4.500" ry="16" fill="${b}" transform="rotate(10 76 14)"/>` },
+    caidas: { nome: 'Caídas', f: (a, b) => `<ellipse cx="25" cy="56" rx="10" ry="22" fill="${b}" transform="rotate(14 25 56)"/><ellipse cx="95" cy="56" rx="10" ry="22" fill="${b}" transform="rotate(-14 95 56)"/>` },
+    chifres: { nome: 'Chifres', f: (a, b) => `<path d="M36 34Q24 24 28 6q14 6 20 22z" fill="${b}"/><path d="M84 34q12-10 8-28-14 6-20 22z" fill="${b}"/>` },
+    antenas: { nome: 'Antenas', f: (a, b) => `<path d="M44 30Q36 14 28 12M76 30q8-16 16-18" fill="none" stroke="${a}" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="11" r="6" fill="${b}"/><circle cx="93" cy="11" r="6" fill="${b}"/>` },
+    picos: { nome: 'Picos', f: (a, b) => `<path d="M34 34l4-15 10 10 5-15 8 13 9-13 4 15 10-9 3 15z" fill="${b}"/>` },
+    unicornio: { nome: 'Unicórnio', f: (a, b) => `${pontudas(a, b)}<path d="M54 28L60 0l6 28z" fill="#f7c93e"/>` },
+  } },
+  olhos: { nome: 'Olhos', icone: '👀', op: {
+    normais: { nome: 'Normais', f: () => OLHOS },
+    grandes: { nome: 'Grandes', f: () => `<g fill="#fff" stroke="#1d2b3a" stroke-width="1.500"><circle cx="46" cy="53" r="10"/><circle cx="74" cy="53" r="10"/></g>${olho(47, 54, 5.5)}${olho(73, 54, 5.5)}` },
+    pestanas: { nome: 'Pestanas', f: () => `${OLHOS}${traco('M42 50l-5-4M44 48l-3-6M78 50l5-4M76 48l3-6')}` },
+    felizes: { nome: 'Felizes', f: () => traco('M40 56q7-9 14 0M66 56q7-9 14 0') },
+    piscar: { nome: 'A piscar', f: () => `${olho(47)}${traco('M66 55h14')}` },
+    estrelas: { nome: 'Estrelas', f: () => '<path d="M46 44l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1zM74 44l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#f7b32b" stroke="#a86400" stroke-width="1"/>' },
+    um: { nome: 'Um só olho', f: () => `<circle cx="60" cy="51" r="14" fill="#fff" stroke="#1d2b3a" stroke-width="1.500"/>${olho(60, 52, 7)}` },
+  } },
+  boca: { nome: 'Boca', icone: '👄', op: {
+    sorriso: { nome: 'Sorriso', f: () => BOCA },
+    aberta: { nome: 'Gargalhada', f: () => '<path d="M49 67h22q-2 13-11 13T49 67z" fill="#7c1f2b"/><path d="M54 76q6-4 12 0-2 4-6 4t-6-4z" fill="#ff7f96"/>' },
+    lingua: { nome: 'Língua de fora', f: () => `<path d="M58 71h9v5q0 5-4.500 5T58 76z" fill="#ff7f96"/>${BOCA}` },
+    dentes: { nome: 'Dentinhos', f: () => `<path d="M55 71l2.500 6 2.500-5zM65 71l-2.500 6-2.500-5z" fill="#fff" stroke="#1d2b3a" stroke-width=".8"/>${BOCA}` },
+    bico: { nome: 'Bico', f: () => '<path d="M50 64h20l-10 12z" fill="#f7a52b"/>' },
+    focinho: { nome: 'Focinho', f: () => `${FOCINHO}${BOCA}` },
+    surpresa: { nome: 'Surpresa', f: () => '<ellipse cx="60" cy="73" rx="5" ry="6" fill="#7c1f2b"/>' },
+  } },
+  marca: { nome: 'Cara', icone: '✨', op: {
+    nada: { nome: 'Simples', f: () => '' },
+    bochechas: { nome: 'Bochechas', f: () => BOCHECHAS },
+    sardas: { nome: 'Sardas', f: () => '<g fill="#8a4b22"><circle cx="36" cy="64" r="1.700"/><circle cx="41" cy="67" r="1.700"/><circle cx="36" cy="70" r="1.700"/><circle cx="84" cy="64" r="1.700"/><circle cx="79" cy="67" r="1.700"/><circle cx="84" cy="70" r="1.700"/></g>' },
+    riscas: { nome: 'Riscas', f: () => '<path d="M60 26v12M50 28l3 9M70 28l-3 9M27 54l9 1M28 64l8-1M93 54l-9 1M92 64l-8-1" stroke="#1d2b3a" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/>' },
+    bigodes: { nome: 'Bigodes', f: () => traco('M20 60l14 3M20 70l14-1M100 60l-14 3M100 70l-14-1') },
+    mancha: { nome: 'Mancha', f: (a, b) => `<ellipse cx="74" cy="52" rx="14" ry="15" fill="${b}"/>` },
+    coracao: { nome: 'Coração', f: () => '<path d="M84 70l-6-6q-3-5 1.500-6 3 0 4.500 3 1.500-3 4.500-3 4.500 1 1.500 6z" fill="#e4554b"/>' },
+  } },
+  tras: { nome: 'Cauda e asas', icone: '🪽', op: {
+    nada: { nome: 'Nada', f: () => '' },
+    fina: { nome: 'Cauda fina', f: a => `<path d="M82 122q26 2 22-28" fill="none" stroke="${a}" stroke-width="9" stroke-linecap="round"/>` },
+    fofa: { nome: 'Cauda fofa', f: (a, b) => `<path d="M78 124q36 6 34-32-24 2-34 20z" fill="${a}"/><path d="M112 92q-12 2-20 9 8 10 18 8 3-8 2-17z" fill="${b}"/>` },
+    dino: { nome: 'Cauda de dinossauro', f: a => `<path d="M40 122Q8 130 8 102q10 10 32 2z" fill="${a}"/>` },
+    dragao: { nome: 'Asas de dragão', f: (a, b) => `<path d="M38 104Q4 100 4 64q14 4 18 14 4-8 16 12zM82 104q34-4 34-40-14 4-18 14-4-8-16 12z" fill="${b}"/>` },
+    borboleta: { nome: 'Asas de borboleta', f: (a, b) => `<g fill="${b}" stroke="#1d2b3a" stroke-opacity=".25" stroke-width="1.500"><path d="M44 106Q2 66 4 94t36 20zM76 106q42-40 40-12T80 114z"/><path d="M42 112q-30 2-24 20t28-10zM78 112q30 2 24 20t-28-10z"/></g>` },
+  } },
+};
+const opcoesParte = parte => PARTES[parte].cores ? CORES : PARTES[parte].op;
+const criadosIniciais = () => ({ mateus: [null, null, null], catarina: [null, null, null] });
+const criarAoCalhas = () => Object.fromEntries(Object.keys(PARTES).map(p => [p, escolher(Object.keys(opcoesParte(p)))]));
+function lerCriados(v) {
+  const r = criadosIniciais();
+  for (const c of Object.keys(r)) for (let n = 0; n < VAGAS.length; n++) {
+    const x = v?.[c]?.[n];
+    if (x && Object.keys(PARTES).every(p => typeof x[p] === 'string' && Object.hasOwn(opcoesParte(p), x[p]))) r[c][n] = Object.fromEntries(Object.keys(PARTES).map(p => [p, x[p]]));
+  }
+  return r;
+}
+function montarCriado(x) {
+  const a = CORES[x.cor], b = CORES[x.barriga], parte = p => PARTES[p].op[x[p]].f(a, b);
+  return { cor: a, barriga: b, tras: parte('tras'), orelhas: parte('orelhas'), cara: parte('marca') + parte('olhos') + parte('boca') };
+}
+
 const visualInicial = () => Object.fromEntries(Object.entries(VISUAL_BASE).map(([c, v]) => [c, { ...v }]));
 
 // Aceita só peças que existem (para as cópias importadas).
-function lerVisual(v) {
+function lerVisual(v, criados = criadosIniciais()) {
   const r = visualInicial();
   for (const c of Object.keys(r)) for (const s of Object.keys(SECCOES)) {
     const id = v?.[c]?.[s];
     if (typeof id === 'string' && Object.hasOwn(SECCOES[s].itens, id)) r[c][s] = id;
+    else if (s === 'corpo' && /^meu[0-2]$/.test(id) && criados[c][id[3]]) r[c][s] = id;
   }
   return r;
 }
 
-function desenharBoneco(v) {
-  const b = BONECOS[v.corpo] || BONECOS.dino, membros = b.membros || b.cor;
+function desenharBoneco(v, criado) {
+  const b = criado ? montarCriado(criado) : BONECOS[v.corpo] || BONECOS.dino, membros = b.membros || b.cor;
   const p = s => PECAS[s][v[s]], contorno = 'stroke="#1d2b3a" stroke-opacity=".18" stroke-width="1.5"';
   const cabeca = b.quadrado ? `<rect x="27" y="26" width="66" height="58" rx="14" fill="${b.cor}" ${contorno}/>`
     : `<ellipse cx="60" cy="56" rx="35" ry="31" fill="${b.cor}" ${contorno}/>`;
@@ -138,10 +208,14 @@ function desenharBoneco(v) {
     <ellipse cx="60" cy="113" rx="27" ry="27" fill="${b.cor}" ${contorno}/><ellipse cx="60" cy="118" rx="17" ry="18" fill="${b.barriga}"/>
     ${p('roupa')?.svg || ''}${b.orelhas}${cabeca}${b.cara}${p('olhos')?.svg || ''}${p('cabeca')?.svg || ''}${p('mao')?.svg || ''}</svg>`;
 }
-const boneco = (c, troca) => desenharBoneco({ ...E.visual[c], ...troca });
+function boneco(c, troca) {
+  const v = { ...E.visual[c], ...troca };
+  return desenharBoneco(v, v.corpo.startsWith('meu') ? E.criados[c][v.corpo[3]] : null);
+}
 
 const aberto = (c, item) => item.pts <= pontosGanhos(c);
-const todasAsPecas = () => Object.entries(SECCOES).flatMap(([s, x]) => Object.entries(x.itens).map(([id, item]) => ({ s, id, ...item })));
+const todasAsPecas = () => [...Object.entries(SECCOES).flatMap(([s, x]) => Object.entries(x.itens).map(([id, item]) => ({ s, id, ...item }))),
+  ...VAGAS.map((pts, n) => ({ s: 'criar', id: String(n), pts, nome: n ? `Criar o ${n + 1}.º boneco teu` : 'Criar um boneco teu' }))];
 const abertasEntre = (de, ate) => todasAsPecas().filter(p => p.pts > de && p.pts <= ate);
 
 /* Tema do ecrã: cada criança tem o seu; nos ecrãs comuns vale o botão do ecrã inicial. */
@@ -157,8 +231,24 @@ function aplicarTema() {
   return `tema-${tema}`;
 }
 
+// Oficina: escolhe o lugar, depois as partes do boneco.
+function oficina(c) {
+  const n = ecra.vaga ?? 0, x = E.criados[c][n], parte = ecra.parte || 'cor', pequeno = c === 'mateus';
+  const lugares = `<div class="lugares">${VAGAS.map((pts, i) => {
+    const tem = aberto(c, { pts });
+    return `<button class="peca ${tem ? '' : 'fechada'} ${i === n ? 'posta' : ''}" data-acao="lugar" data-id="${i}" aria-label="Boneco ${i + 1}${tem ? '' : `, abre aos ${pts} pontos`}">${E.criados[c][i] ? desenharBoneco({}, E.criados[c][i]) : '<span class="emoji">➕</span>'}${tem ? '' : `<span class="cadeado">🔒 ${pts} ⭐</span>`}</button>`;
+  }).join('')}</div>`;
+  if (!aberto(c, { pts: VAGAS[n] }) || !x) return `${lugares}<p class="folha dica">${aberto(c, { pts: VAGAS[n] }) ? (pequeno ? '➕ 👆' : 'Carrega em ➕ para criares um boneco só teu.') : (pequeno ? `🔒 ${VAGAS[n]} ⭐` : `O primeiro lugar abre aos ${VAGAS[0]} pontos, o segundo aos ${VAGAS[1]} e o terceiro aos ${VAGAS[2]}.`)}</p>`;
+  return `${lugares}
+    <nav class="seccoes partes">${Object.entries(PARTES).map(([id, p]) => `<button data-acao="parte" data-id="${id}" class="${parte === id ? 'ativa' : ''}" aria-label="${p.nome}"><span>${p.icone}</span>${pequeno ? '' : `<small>${p.nome}</small>`}</button>`).join('')}
+      <button data-acao="surpresa" aria-label="Boneco surpresa"><span>🎲</span>${pequeno ? '' : '<small>Surpresa</small>'}</button></nav>
+    <div class="pecas">${Object.entries(opcoesParte(parte)).map(([id, o]) => PARTES[parte].cores
+      ? `<button class="peca ${x[parte] === id ? 'posta' : ''}" data-acao="pintar" data-id="${id}" aria-label="${id}"><i class="tinta" style="background:${o}"></i></button>`
+      : `<button class="peca ${x[parte] === id ? 'posta' : ''}" data-acao="pintar" data-id="${id}" aria-label="${o.nome}">${desenharBoneco({}, { ...x, [parte]: id })}${pequeno ? '' : `<b>${o.nome}</b>`}</button>`).join('')}</div>`;
+}
+
 function ecraBoneco() {
-  const c = ecra.crianca, s = ecra.seccao || 'corpo', sec = SECCOES[s], v = E.visual[c], ganhos = pontosGanhos(c);
+  const c = ecra.crianca, s = ecra.seccao || 'corpo', criar = s === 'criar', sec = SECCOES[s], v = E.visual[c], ganhos = pontosGanhos(c);
   const proxima = todasAsPecas().filter(p => p.pts > ganhos).sort((a, b) => a.pts - b.pts)[0];
   const atual = s === 'tema' ? temaNoEcra : v[s];
   const desenho = (id, item) => s === 'tema' ? `<span class="emoji">${item.icone}</span>`
@@ -168,24 +258,27 @@ function ecraBoneco() {
     return `<button class="peca ${tem ? '' : 'fechada'} ${atual === id ? 'posta' : ''}" data-acao="vestir" data-id="${id}" aria-pressed="${atual === id}" aria-label="${esc(item.nome)}${tem ? '' : `, abre aos ${item.pts} pontos`}">
       ${desenho(id, item)}${c === 'mateus' ? '' : `<b>${esc(item.nome)}</b>`}${tem ? '' : `<span class="cadeado">🔒 ${item.pts} ⭐</span>`}</button>`;
   };
-  const itens = Object.entries(sec.itens).sort((a, b) => a[1].pts - b[1].pts);
+  const meus = s === 'corpo' ? E.criados[c].map((x, n) => [`meu${n}`, x]).filter(([, x]) => x) : [];
+  const itens = criar ? [] : Object.entries(sec.itens).sort((a, b) => a[1].pts - b[1].pts);
   return `${topo(c, 'boneco')}
   <div class="armario">
     <section class="folha espelho">${boneco(c)}
       ${proxima ? `<p><b>🔓 ${c === 'mateus' ? `+${proxima.pts - ganhos} ⭐` : `${proxima.pts - ganhos === 1 ? 'Falta' : 'Faltam'} ${plural(proxima.pts - ganhos)} para: ${esc(proxima.nome)}`}</b></p>` : '<p><b>🏆 Tens tudo!</b></p>'}</section>
     <section>
-      <nav class="seccoes">${Object.entries(SECCOES).map(([id, x]) => `<button data-acao="seccao" data-id="${id}" class="${s === id ? 'ativa' : ''}" aria-label="${x.nome}"><span>${x.icone}</span>${c === 'mateus' ? '' : `<small>${x.nome}</small>`}</button>`).join('')}</nav>
-      <div class="pecas">${sec.tirar ? `<button class="peca ${atual ? '' : 'posta'}" data-acao="vestir" data-id="" aria-label="Sem nada">${boneco(c, { [s]: '' })}${c === 'mateus' ? '' : '<b>Sem nada</b>'}</button>` : ''}
-        ${itens.map(([id, item]) => cartao(id, item)).join('')}</div>
+      <nav class="seccoes">${Object.entries(SECCOES).map(([id, x]) => `<button data-acao="seccao" data-id="${id}" class="${s === id ? 'ativa' : ''}" aria-label="${x.nome}"><span>${x.icone}</span>${c === 'mateus' ? '' : `<small>${x.nome}</small>`}</button>`).join('')}<button data-acao="seccao" data-id="criar" class="${criar ? 'ativa' : ''}" aria-label="Criar um boneco"><span>🖌️</span>${c === 'mateus' ? '' : '<small>Criar</small>'}</button></nav>
+      ${criar ? oficina(c) : `<div class="pecas">${sec.tirar ? `<button class="peca ${atual ? '' : 'posta'}" data-acao="vestir" data-id="" aria-label="Sem nada">${boneco(c, { [s]: '' })}${c === 'mateus' ? '' : '<b>Sem nada</b>'}</button>` : ''}
+        ${meus.map(([id], n) => `<button class="peca ${atual === id ? 'posta' : ''}" data-acao="vestir" data-id="${id}" aria-label="Boneco criado por ti">${boneco(c, { corpo: id, cabeca: '', olhos: '', roupa: '', mao: '' })}${c === 'mateus' ? '' : '<b>🖌️ Meu</b>'}</button>`).join('')}
+        ${itens.map(([id, item]) => cartao(id, item)).join('')}</div>`}
     </section>
   </div>`;
 }
 
 const ACOES_ARMARIO = {
-  seccao(id) { ecra.seccao = id; mostrar(); if (ecra.crianca === 'mateus') dizer(SECCOES[id].nome); },
+  seccao(id) { ecra.seccao = id; mostrar(); if (ecra.crianca === 'mateus') dizer(SECCOES[id]?.nome || 'Criar um boneco'); },
   vestir(id) {
     const c = ecra.crianca, s = ecra.seccao || 'corpo', item = SECCOES[s].itens[id];
-    if (id && !item) return;
+    const meu = s === 'corpo' && /^meu[0-2]$/.test(id) && E.criados[c][id[3]];
+    if (id && !item && !meu) return;
     if (item && !aberto(c, item)) {
       const falta = item.pts - pontosGanhos(c);
       avisar(`🔒 ${item.nome}: ${falta === 1 ? 'falta' : 'faltam'} ${falta} ⭐`);
@@ -195,4 +288,19 @@ const ACOES_ARMARIO = {
     E.visual[c][s] = id; guardar(); mostrar(); tocar([659, 880]);
     if (c === 'mateus' && item) dizer(item.nome);
   },
+  lugar(id) {
+    const c = ecra.crianca, n = Number(id), falta = VAGAS[n] - pontosGanhos(c);
+    if (falta > 0) { const t = `${falta === 1 ? 'Falta 1 ponto' : `Faltam ${falta} pontos`} para criares este boneco.`; avisar(`🔒 ${t}`); if (c === 'mateus') dizer(t); return; }
+    ecra.vaga = n;
+    if (!E.criados[c][n]) E.criados[c][n] = criarAoCalhas();
+    E.visual[c].corpo = `meu${n}`; guardar(); mostrar(); tocar([659, 880]);
+  },
+  parte(id) { ecra.parte = id; mostrar(); if (ecra.crianca === 'mateus') dizer(PARTES[id].nome); },
+  pintar(id) { mudarCriado({ [ecra.parte || 'cor']: id }); },
+  surpresa() { mudarCriado(criarAoCalhas()); },
 };
+function mudarCriado(partes) {
+  const c = ecra.crianca, n = ecra.vaga ?? 0, x = E.criados[c][n];
+  if (!x || Object.entries(partes).some(([p, id]) => !Object.hasOwn(opcoesParte(p), id))) return;
+  Object.assign(x, partes); E.visual[c].corpo = `meu${n}`; guardar(); mostrar(); tocar([880]);
+}

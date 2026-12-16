@@ -48,7 +48,7 @@ function estadoVazio() {
     assinaturas: {}, editado: { tarefas: false, premios: false },
     registos: [], resgates: [],
     visto: { mateus: { medalhas: [], ganhos: 0 }, catarina: { medalhas: [], ganhos: 0 } },
-    visual: visualInicial(), jogos: jogosIniciais(), maxJogadas: 3,
+    visual: visualInicial(), criados: criadosIniciais(), jogos: jogosIniciais(), maxJogadas: 3,
   };
 }
 
@@ -100,6 +100,7 @@ function lerTarefas(json) {
     para: lerPara(t.para), icone: String(t.icone || '⭐'),
     datas: Array.isArray(t.datas) ? t.datas.filter(eData) : [],
     tpc: t.tpc === true || /^tpc\b/.test(semAcentos(t.nome)),
+    livre: t.livre === true, obrigatoria: t.obrigatoria === true,
   })));
 }
 function lerPremios(json) {
@@ -172,6 +173,50 @@ function tarefasDoDia(c, data) {
   return lista;
 }
 
+/* Rotação: uma tarefa feita descansa até as outras da mesma categoria, disponíveis nesse dia, estarem feitas.
+   Uma tarefa que só aparece em certos dias (como o piano) e foi saltada fica em dívida: quando voltar a aparecer,
+   tem de ser feita antes de repetir outras da categoria.
+   Ficam de fora a leitura (obrigatória todos os dias), os TPC, o tema do dia e as tarefas marcadas como livres. */
+const naRotacao = t => !t.livre && !t.obrigatoria && !t.tpc && !t.tema;
+function rotacao(c) {
+  const feitos = registosDe(c).filter(r => r.tipo === 'tarefa' && r.data <= hoje());
+  const volta = {};
+  for (const data of [...new Set([...feitos.map(r => r.data), hoje()])].sort()) {
+    const grupos = {};
+    for (const t of tarefasDoDia(c, data).filter(naRotacao)) (grupos[t.categoria] ||= []).push(t.id);
+    for (const [cat, ids] of Object.entries(grupos)) {
+      const v = volta[cat] ||= { feitas: new Set(), vistas: new Set(), divida: new Set(), alguma: new Set() };
+      const fechar = () => {
+        if (!ids.every(id => v.feitas.has(id))) return;
+        for (const id of v.vistas) if (!v.feitas.has(id)) v.divida.add(id);
+        v.feitas.clear(); v.vistas.clear();
+      };
+      fechar();
+      ids.forEach(id => v.vistas.add(id));
+      for (const r of feitos) if (r.data === data && ids.includes(r.refId)) {
+        v.feitas.add(r.refId); v.alguma.add(r.refId); v.divida.delete(r.refId); fechar();
+      }
+    }
+  }
+  return volta;
+}
+// Para cada tarefa a descansar, as que faltam fazer para ela voltar.
+function aDescansar(c) {
+  const lista = tarefasDoDia(c, hoje()).filter(naRotacao), volta = rotacao(c), r = {};
+  for (const t of lista) {
+    const v = volta[t.categoria];
+    if (registoDaTarefa(c, t.id, hoje()) || v.divida.has(t.id)) continue;
+    const grupo = lista.filter(x => x.categoria === t.categoria);
+    const faltam = v.feitas.has(t.id) ? grupo.filter(x => !v.feitas.has(x.id))
+      : v.alguma.has(t.id) ? grupo.filter(x => v.divida.has(x.id)) : [];
+    if (faltam.length) r[t.id] = faltam;
+  }
+  return r;
+}
+// A leitura do dia está feita? (verdade se nesse dia não houver nenhuma)
+const leituraFeita = (c, data, soAprovada = false) => tarefasDoDia(c, data).filter(t => t.obrigatoria)
+  .every(t => { const r = registoDaTarefa(c, t.id, data); return r && (!soAprovada || r.estado === 'aprovado'); });
+
 const registosDe = c => E.registos.filter(r => r.crianca === c);
 const tarefasAprovadas = c => registosDe(c).filter(r => r.tipo === 'tarefa' && r.estado === 'aprovado');
 const registoDaTarefa = (c, refId, data) => registosDe(c).find(r => r.tipo === 'tarefa' && r.refId === refId && r.data === data);
@@ -186,7 +231,7 @@ const disponivel = c => saldo(c) - soma(resgatesDe(c, 'pendente'), 'custo');
 function diasBons(c) {
   const conta = {};
   for (const r of tarefasAprovadas(c)) conta[r.data] = (conta[r.data] || 0) + 1;
-  return new Set(Object.keys(conta).filter(d => conta[d] >= E.dias.regras.tarefasParaStreak));
+  return new Set(Object.keys(conta).filter(d => conta[d] >= E.dias.regras.tarefasParaStreak && leituraFeita(c, d, true)));
 }
 function sequencia(c) {
   const bons = diasBons(c);
@@ -218,7 +263,7 @@ function acertarBonus(c, refId, merece, dados) {
 }
 function atualizarBonusDia(c, data) {
   const cats = categoriasDoDia(c, data, true);
-  acertarBonus(c, `dia:${data}`, cats.length > 0 && cats.every(k => k.feita),
+  acertarBonus(c, `dia:${data}`, cats.length > 0 && cats.every(k => k.feita) && leituraFeita(c, data, true),
     { data, nome: 'Dia completo', icone: '🌈', pontos: E.dias.regras.bonusDiaCompleto });
 }
 const desafioFeito = (c, id, estado) => registosDe(c).find(r => r.tipo === 'desafio' && r.refId === id && (!estado || r.estado === estado));
@@ -400,11 +445,13 @@ function cartaoPremioProximo(c) {
 
 function ecraHoje() {
   const c = ecra.crianca, pequeno = c === 'mateus', dia = hoje();
-  const tarefas = tarefasDoDia(c, dia);
+  const descanso = aDescansar(c), leu = leituraFeita(c, dia);
+  const ordem = t => (descanso[t.id] ? 2 : t.obrigatoria ? 0 : 1);
+  const tarefas = tarefasDoDia(c, dia).sort((a, b) => ordem(a) - ordem(b));
   const regs = registosDe(c).filter(r => r.data === dia);
   const certos = soma(regs.filter(r => r.estado === 'aprovado'), 'pontos');
   const espera = soma(regs.filter(r => r.estado === 'pendente'), 'pontos');
-  const possivel = Math.max(1, soma(tarefas, 'pontos'), certos + espera);
+  const possivel = Math.max(1, soma(tarefas.filter(t => !descanso[t.id]), 'pontos'), certos + espera);
   const feitas = regs.filter(r => r.tipo === 'tarefa').length, alvo = E.dias.regras.tarefasParaStreak;
   const cats = categoriasDoDia(c, dia), seq = sequencia(c);
 
@@ -416,14 +463,14 @@ function ecraHoje() {
       <div class="barra"><i style="width:${certos / possivel * 100}%"></i><i class="espera" style="width:${espera / possivel * 100}%"></i></div>
       <div class="selos">
         <div class="selo" title="Dias seguidos"><span>🔥</span><b>${seq}</b>${pequeno ? '' : `<small>${seq === 1 ? 'dia seguido' : 'dias seguidos'}</small>`}
-          <span class="pontinhos" aria-label="${Math.min(feitas, alvo)} de ${alvo} tarefas para o dia contar">${Array.from({ length: alvo }, (_, i) => `<i class="${i < feitas ? 'cheio' : ''}"></i>`).join('')}</span></div>
+          <span class="pontinhos" aria-label="${Math.min(feitas, alvo)} de ${alvo} tarefas para o dia contar">${Array.from({ length: alvo }, (_, i) => `<i class="${i < feitas ? 'cheio' : ''}"></i>`).join('')}<b class="livro ${leu ? 'feita' : ''}" title="Leitura de hoje">📖</b></span></div>
         <div class="selo" title="Dia completo"><span>🌈</span>${pequeno ? '' : `<small>Dia completo: +${E.dias.regras.bonusDiaCompleto}</small>`}
-          <span class="cats">${cats.map(k => `<span class="${k.feita ? 'feita' : ''}" title="${k.nome}">${CATEGORIAS[k.nome]}</span>`).join('')}</span></div>
+          <span class="cats"><span class="${leu ? 'feita' : ''}" title="Leitura">📖</span>${cats.map(k => `<span class="${k.feita ? 'feita' : ''}" title="${k.nome}">${CATEGORIAS[k.nome]}</span>`).join('')}</span></div>
       </div>
     </section>
     ${corrida(c)}
   </div>
-  <section class="tarefas">${tarefas.map(t => cartaoTarefa(c, t, dia)).join('') || '<p class="vazio">Hoje não há tarefas. Bom descanso! 😴</p>'}</section>
+  <section class="tarefas">${tarefas.map(t => cartaoTarefa(c, t, dia, descanso[t.id])).join('') || '<p class="vazio">Hoje não há tarefas. Bom descanso! 😴</p>'}</section>
   <div class="painel">${cartaoPremioProximo(c)}${cartaoDesafio(c)}</div>`;
 }
 
@@ -433,16 +480,22 @@ function botaoFiz(reg, acao, id) {
   return `<div class="estado espera">⏳ À espera<button data-acao="desfazer" data-id="${esc(reg.id)}" aria-label="Desfazer">↩️</button></div>`;
 }
 
-function cartaoTarefa(c, t, dia) {
+function botaoDescanso(c, t, faltam) {
+  const texto = `${t.nome} está a descansar. Primeiro faz: ${faltam.map(x => x.nome).join(', ')}.`;
+  return `<button class="descanso" data-acao="descanso" data-texto="${esc(texto)}" aria-label="${esc(texto)}">😴 ${c === 'mateus' ? '' : '<small>Primeiro faz</small>'}<span>${faltam.map(x => esc(x.icone)).join(' ')}</span></button>`;
+}
+
+function cartaoTarefa(c, t, dia, faltam) {
   const reg = registoDaTarefa(c, t.id, dia);
   const pontos = c === 'mateus' ? (t.pontos <= 5 ? '⭐'.repeat(t.pontos) : `${t.pontos} ⭐`) : `⭐ ${t.pontos}`;
-  return `<article class="tarefa ${reg ? 'registada' : ''} ${t.tema ? 'tema-dia' : ''}">
+  return `<article class="tarefa ${reg ? 'registada' : ''} ${t.tema || t.obrigatoria ? 'tema-dia' : ''} ${faltam ? 'descansa' : ''}">
     ${t.tema ? '<span class="fita">🎉 Tema fun do dia</span>' : ''}
+    ${t.obrigatoria ? `<span class="fita">${c === 'mateus' ? '📖 ❗' : '📖 Todos os dias'}</span>` : ''}
     <button class="icone" data-acao="dizer" data-texto="${esc(t.nome)}" aria-label="Ouvir: ${esc(t.nome)}">${esc(t.icone)}<small>🔈</small></button>
     <h3>${esc(t.nome)}</h3>
     <p class="pontos" aria-label="${plural(t.pontos)}">${pontos}</p>
     ${c === 'mateus' ? '' : `<p class="detalhe">${CATEGORIAS[t.categoria]} ${t.categoria}${t.minutos ? ` · ${t.minutos} min` : ''}</p>`}
-    ${botaoFiz(reg, 'fiz', t.id)}</article>`;
+    ${faltam ? botaoDescanso(c, t, faltam) : botaoFiz(reg, 'fiz', t.id)}</article>`;
 }
 
 function cartaoDesafio(c) {
@@ -535,7 +588,7 @@ function paisAprovar() {
 
 function paisTarefas() {
   return `<section class="folha"><button class="bt forte largo" data-acao="editar-tarefa" data-id="">➕ Nova tarefa</button>
-    ${E.tarefas.map(t => `<div class="linha"><span class="ic">${esc(t.icone)}</span><div><b>${esc(t.nome)}</b><br><small>${t.para} · ${t.categoria} · ${plural(t.pontos)} · ${t.minutos} min${t.datas.length ? ` · só em ${t.datas.map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}` : ''}</small></div>
+    ${E.tarefas.map(t => `<div class="linha"><span class="ic">${esc(t.icone)}</span><div><b>${esc(t.nome)}</b><br><small>${t.para} · ${t.categoria} · ${plural(t.pontos)} · ${t.minutos} min${t.obrigatoria ? ' · 📖 obrigatória' : t.livre ? ' · repete todos os dias' : ''}${t.datas.length ? ` · só em ${t.datas.map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}` : ''}</small></div>
       <div class="botoes"><button class="bt claro" data-acao="editar-tarefa" data-id="${esc(t.id)}">Editar</button><button class="bt claro" data-acao="apagar-tarefa" data-id="${esc(t.id)}" aria-label="Apagar ${esc(t.nome)}">🗑️</button></div></div>`).join('')}</section>`;
 }
 function paisPremios() {
@@ -575,9 +628,11 @@ async function editarTarefa(id) {
     <label>Pontos<input name="pontos" type="number" min="0" max="100" value="${t.pontos}" required></label>
     <label>Minutos<input name="minutos" type="number" min="0" max="600" value="${t.minutos}" required></label></div>
     <label>Para<select name="para">${opcoes(PARA.map(p => [p, p]), t.para)}</select></label>
-    <label>Só nestas datas (vazio = todos os dias)<input name="datas" value="${t.datas.join(', ')}" placeholder="2026-12-23, 2026-12-24" pattern="\\s*(\\d{4}-\\d{2}-\\d{2}\\s*(,\\s*\\d{4}-\\d{2}-\\d{2}\\s*)*)?"></label>`);
+    <label>Só nestas datas (vazio = todos os dias)<input name="datas" value="${t.datas.join(', ')}" placeholder="2026-12-23, 2026-12-24" pattern="\\s*(\\d{4}-\\d{2}-\\d{2}\\s*(,\\s*\\d{4}-\\d{2}-\\d{2}\\s*)*)?"></label>
+    <label class="visto"><input type="checkbox" name="livre" ${t.livre ? 'checked' : ''}> Pode repetir todos os dias (fica fora da rotação)</label>
+    <label class="visto"><input type="checkbox" name="obrigatoria" ${t.obrigatoria ? 'checked' : ''}> Obrigatória todos os dias, como a leitura</label>`);
   if (!v) return;
-  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData) };
+  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria };
   if (id) Object.assign(t, nova); else E.tarefas.push({ id: novoId(), tpc: false, ...nova });
   E.editado.tarefas = true; guardar(); mostrar();
 }
@@ -655,7 +710,7 @@ function lerCopia(texto) {
     resgates: exigirLista(d.resgates, 'resgates').filter(bom)
       .map(r => ({ id: texto2(r.id) || novoId(), crianca: r.crianca, premioId: texto2(r.premioId), nome: texto2(r.nome), icone: texto2(r.icone), custo: inteiro(r.custo), data: r.data, estado: r.estado })),
     visto: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { medalhas: Array.isArray(d.visto?.[c]?.medalhas) ? d.visto[c].medalhas.map(String) : [], ganhos: inteiro(d.visto?.[c]?.ganhos) }])),
-    visual: lerVisual(d.visual), jogos: lerJogos(d.jogos), maxJogadas: Math.min(6, Math.max(0, inteiro(d.maxJogadas ?? 3, 3))),
+    criados: lerCriados(d.criados), visual: lerVisual(d.visual, lerCriados(d.criados)), jogos: lerJogos(d.jogos), maxJogadas: Math.min(6, Math.max(0, inteiro(d.maxJogadas ?? 3, 3))),
   };
 }
 
@@ -694,8 +749,10 @@ const ACOES = {
   som() { E.som = !E.som; guardar(); mostrar(); tocar(SOM_FEITO); },
   dizer(_, el) { dizer(el.dataset.texto); },
 
+  descanso(_, el) { avisar(`😴 ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
   fiz(id) {
     const t = tarefasDoDia(ecra.crianca, hoje()).find(x => x.id === id);
+    if (aDescansar(ecra.crianca)[id]) return mostrar();
     if (!registar(ecra.crianca, t, hoje(), 'pendente')) return mostrar();
     guardar(); mostrar(); tocar(SOM_FEITO); festa(t.pontos * 2);
   },
@@ -755,7 +812,7 @@ const ACOES_PAIS = {
   async recomecar() {
     if (!await confirmar('Apagar todos os pontos?', 'Não dá para voltar atrás, a não ser com uma cópia exportada.', 'Apagar tudo', true)) return;
     const limpo = estadoVazio();
-    E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.jogos = limpo.jogos; guardar(); mostrar();
+    E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.criados = limpo.criados; E.jogos = limpo.jogos; guardar(); mostrar();
   },
 };
 
