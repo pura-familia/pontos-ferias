@@ -255,6 +255,8 @@ form label.visto, .janela label.visto, #janela label.visto { display: flex; alig
 .totais { display: flex; gap: 6px 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .totais p + p { margin: 0; }
 
+.codigo { font: 800 1.5rem/1.4 ui-monospace, Consolas, monospace; letter-spacing: .05em; user-select: all; overflow-wrap: anywhere; }
+
 /* Relatório do dia */
 .dia-relatorio { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .dia-relatorio h2 { margin: 0; text-align: center; }
