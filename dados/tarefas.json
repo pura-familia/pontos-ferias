@@ -13,6 +13,7 @@
   {"id": "fazer-cama", "nome": "Fazer a cama", "categoria": "Ajudar", "pontos": 1, "minutos": 5, "para": "Os dois", "icone": "🛏️"},
   {"id": "arrumar-brinq", "nome": "Arrumar os brinquedos", "categoria": "Ajudar", "pontos": 3, "minutos": 10, "para": "Mateus", "icone": "🧸"},
   {"id": "por-mesa", "nome": "Pôr a mesa", "categoria": "Ajudar", "pontos": 2, "minutos": 10, "para": "Os dois", "icone": "🍽️"},
+  {"id": "arrumar-sala", "nome": "Arrumar a sala", "categoria": "Ajudar", "pontos": 3, "minutos": 15, "para": "Os dois", "icone": "🛋️"},
   {"id": "arrumar-quarto", "nome": "Arrumar o quarto", "categoria": "Ajudar", "pontos": 3, "minutos": 20, "para": "Catarina", "icone": "🧺"},
   {"id": "ouvir-historia", "nome": "Ouvir uma história", "categoria": "Aprender", "pontos": 2, "minutos": 15, "para": "Mateus", "icone": "📖"},
   {"id": "letras-numeros", "nome": "Brincar com letras e números", "categoria": "Aprender", "pontos": 3, "minutos": 15, "para": "Mateus", "icone": "🔢"},
