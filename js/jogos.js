@@ -95,7 +95,7 @@ function lerJogos(v) {
   }
   return r;
 }
-const tarefasHoje = c => registosDe(c).filter(r => r.tipo === 'tarefa' && r.data === hoje()).length;
+const tarefasHoje = c => diferentes(registosDe(c).filter(r => r.tipo === 'tarefa' && r.data === hoje()));
 function jogadas(c) {
   const usadas = E.jogos[c].data === hoje() ? E.jogos[c].usadas : 0;
   const ganhas = Math.min(E.maxJogadas, Math.floor(tarefasHoje(c) / TAREFAS_POR_JOGADA));

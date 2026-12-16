@@ -102,6 +102,7 @@ function lerTarefas(json) {
     datas: Array.isArray(t.datas) ? t.datas.filter(eData) : [],
     tpc: t.tpc === true || /^tpc\b/.test(semAcentos(t.nome)),
     livre: t.livre === true, obrigatoria: t.obrigatoria === true,
+    vezes: Math.min(20, Math.max(1, inteiro(t.vezes, 1))),
   })));
 }
 function lerPremios(json) {
@@ -177,8 +178,8 @@ function tarefasDoDia(c, data) {
 /* Rotação: uma tarefa feita descansa até as outras da mesma categoria, disponíveis nesse dia, estarem feitas.
    Uma tarefa que só aparece em certos dias (como o piano) e foi saltada fica em dívida: quando voltar a aparecer,
    tem de ser feita antes de repetir outras da categoria.
-   Ficam de fora a leitura (obrigatória todos os dias), os TPC, o tema do dia e as tarefas marcadas como livres. */
-const naRotacao = t => !t.livre && !t.obrigatoria && !t.tpc && !t.tema;
+   Ficam de fora a leitura (obrigatória todos os dias), os TPC, o tema do dia, as que se repetem no mesmo dia e as marcadas como livres. */
+const naRotacao = t => !(t.vezes > 1) && !t.livre && !t.obrigatoria && !t.tpc && !t.tema;
 function rotacao(c) {
   const feitos = registosDe(c).filter(r => r.tipo === 'tarefa' && r.data <= hoje());
   const volta = {};
@@ -221,6 +222,10 @@ const leituraFeita = (c, data, soAprovada = false) => tarefasDoDia(c, data).filt
 const registosDe = c => E.registos.filter(r => r.crianca === c);
 const tarefasAprovadas = c => registosDe(c).filter(r => r.tipo === 'tarefa' && r.estado === 'aprovado');
 const registoDaTarefa = (c, refId, data) => registosDe(c).find(r => r.tipo === 'tarefa' && r.refId === refId && r.data === data);
+const registosDaTarefa = (c, refId, data) => registosDe(c).filter(r => r.tipo === 'tarefa' && r.refId === refId && r.data === data);
+const podeRegistar = (c, t, data) => registosDaTarefa(c, t.id, data).length < (t.vezes || 1);
+// Uma tarefa repetida conta só uma vez para os dias seguidos e para as jogadas.
+const diferentes = regs => new Set(regs.map(r => r.refId)).size;
 const soma = (lista, campo) => lista.reduce((t, x) => t + x[campo], 0);
 
 const pontosGanhos = c => soma(registosDe(c).filter(r => r.estado === 'aprovado'), 'pontos');
@@ -231,8 +236,8 @@ const disponivel = c => saldo(c) - soma(resgatesDe(c, 'pendente'), 'custo');
 
 function diasBons(c) {
   const conta = {};
-  for (const r of tarefasAprovadas(c)) conta[r.data] = (conta[r.data] || 0) + 1;
-  return new Set(Object.keys(conta).filter(d => conta[d] >= E.dias.regras.tarefasParaStreak && leituraFeita(c, d, true)));
+  for (const r of tarefasAprovadas(c)) (conta[r.data] ||= []).push(r);
+  return new Set(Object.keys(conta).filter(d => diferentes(conta[d]) >= E.dias.regras.tarefasParaStreak && leituraFeita(c, d, true)));
 }
 function sequencia(c) {
   const bons = diasBons(c);
@@ -454,7 +459,7 @@ function ecraHoje() {
   const certos = soma(regs.filter(r => r.estado === 'aprovado'), 'pontos');
   const espera = soma(regs.filter(r => r.estado === 'pendente'), 'pontos');
   const possivel = Math.max(1, soma(tarefas.filter(t => !descanso[t.id]), 'pontos'), certos + espera);
-  const feitas = regs.filter(r => r.tipo === 'tarefa').length, alvo = E.dias.regras.tarefasParaStreak;
+  const feitas = diferentes(regs.filter(r => r.tipo === 'tarefa')), alvo = E.dias.regras.tarefasParaStreak;
   const cats = categoriasDoDia(c, dia), seq = sequencia(c);
 
   return `${topo(c, 'hoje')}
@@ -487,17 +492,24 @@ function botaoDescanso(c, t, faltam) {
   return `<button class="descanso" data-acao="descanso" data-texto="${esc(texto)}" aria-label="${esc(texto)}">😴 ${c === 'mateus' ? '' : '<small>Primeiro faz</small>'}<span>${faltam.map(x => esc(x.icone)).join(' ')}</span></button>`;
 }
 
+// Tarefa que se pode fazer várias vezes no mesmo dia: mostra quantas já fez e deixa carregar outra vez.
+function botaoRepetir(c, t, regs) {
+  const ultimo = regs.findLast(r => r.estado === 'pendente');
+  return `<div class="repetir">${regs.length < t.vezes ? `<button class="fiz" data-acao="fiz" data-id="${esc(t.id)}">${regs.length && c !== 'mateus' ? 'Fiz outra vez!' : 'Fiz!'}</button>` : '<div class="estado ok">🎉 Boa!</div>'}
+    <p class="detalhe" aria-label="${regs.length} de ${t.vezes} vezes"><b>🔁 ${regs.length}/${t.vezes}</b> ${regs.map(r => (r.estado === 'aprovado' ? '✅' : '⏳')).join('')}${ultimo ? `<button data-acao="desfazer" data-id="${esc(ultimo.id)}" aria-label="Desfazer a última">↩️</button>` : ''}</p></div>`;
+}
+
 function cartaoTarefa(c, t, dia, faltam) {
-  const reg = registoDaTarefa(c, t.id, dia);
+  const varias = t.vezes > 1, reg = varias ? null : registoDaTarefa(c, t.id, dia);
   const pontos = c === 'mateus' ? (t.pontos <= 5 ? '⭐'.repeat(t.pontos) : `${t.pontos} ⭐`) : `⭐ ${t.pontos}`;
-  return `<article class="tarefa ${reg ? 'registada' : ''} ${t.tema || t.obrigatoria ? 'tema-dia' : ''} ${faltam ? 'descansa' : ''}">
+  return `<article class="tarefa ${reg || (varias && !podeRegistar(c, t, dia)) ? 'registada' : ''} ${t.tema || t.obrigatoria ? 'tema-dia' : ''} ${faltam ? 'descansa' : ''}">
     ${t.tema ? '<span class="fita">🎉 Tema fun do dia</span>' : ''}
     ${t.obrigatoria ? `<span class="fita">${c === 'mateus' ? '📖 ❗' : '📖 Todos os dias'}</span>` : ''}
     <button class="icone" data-acao="dizer" data-texto="${esc(t.nome)}" aria-label="Ouvir: ${esc(t.nome)}">${esc(t.icone)}<small>🔈</small></button>
     <h3>${esc(t.nome)}</h3>
     <p class="pontos" aria-label="${plural(t.pontos)}">${pontos}</p>
     <p class="detalhe">${c === 'mateus' ? '' : `${CATEGORIAS[t.categoria]} ${t.categoria}${t.minutos ? ' · ' : ''}`}${t.minutos ? `⏰ ${(reg && minutosDe(reg)) || t.minutos} min` : ''}</p>
-    ${faltam ? botaoDescanso(c, t, faltam) : botaoFiz(reg, 'fiz', t.id)}</article>`;
+    ${faltam ? botaoDescanso(c, t, faltam) : varias ? botaoRepetir(c, t, registosDaTarefa(c, t.id, dia)) : botaoFiz(reg, 'fiz', t.id)}</article>`;
 }
 
 function cartaoDesafio(c) {
@@ -590,7 +602,7 @@ function paisAprovar() {
 
 function paisTarefas() {
   return `<section class="folha"><button class="bt forte largo" data-acao="editar-tarefa" data-id="">➕ Nova tarefa</button>
-    ${E.tarefas.map(t => `<div class="linha"><span class="ic">${esc(t.icone)}</span><div><b>${esc(t.nome)}</b><br><small>${t.para} · ${t.categoria} · ${plural(t.pontos)} · ${t.minutos} min${t.obrigatoria ? ' · 📖 obrigatória' : t.livre ? ' · repete todos os dias' : ''}${t.datas.length ? ` · só em ${t.datas.map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}` : ''}</small></div>
+    ${E.tarefas.map(t => `<div class="linha"><span class="ic">${esc(t.icone)}</span><div><b>${esc(t.nome)}</b><br><small>${t.para} · ${t.categoria} · ${plural(t.pontos)} · ${t.minutos} min${t.vezes > 1 ? ` · 🔁 até ${t.vezes} vezes por dia` : ''}${t.obrigatoria ? ' · 📖 obrigatória' : t.livre ? ' · repete todos os dias' : ''}${t.datas.length ? ` · só em ${t.datas.map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}` : ''}</small></div>
       <div class="botoes"><button class="bt claro" data-acao="editar-tarefa" data-id="${esc(t.id)}">Editar</button><button class="bt claro" data-acao="apagar-tarefa" data-id="${esc(t.id)}" aria-label="Apagar ${esc(t.nome)}">🗑️</button></div></div>`).join('')}</section>`;
 }
 function paisPremios() {
@@ -630,12 +642,13 @@ async function editarTarefa(id) {
     <label>Categoria<select name="categoria">${opcoes(Object.keys(CATEGORIAS).map(c => [c, c]), t.categoria)}</select></label>
     <label>Pontos<input name="pontos" type="number" min="0" max="100" value="${t.pontos}" required></label>
     <label>Minutos<input name="minutos" type="number" min="0" max="600" value="${t.minutos}" required></label></div>
-    <label>Para<select name="para">${opcoes(PARA.map(p => [p, p]), t.para)}</select></label>
+    <div class="duas"><label>Para<select name="para">${opcoes(PARA.map(p => [p, p]), t.para)}</select></label>
+    <label>🔁 Vezes por dia (máximo)<input name="vezes" type="number" min="1" max="20" value="${t.vezes || 1}" required></label></div>
     <label>Só nestas datas (vazio = todos os dias)<input name="datas" value="${t.datas.join(', ')}" placeholder="2026-12-23, 2026-12-24" pattern="\\s*(\\d{4}-\\d{2}-\\d{2}\\s*(,\\s*\\d{4}-\\d{2}-\\d{2}\\s*)*)?"></label>
     <label class="visto"><input type="checkbox" name="livre" ${t.livre ? 'checked' : ''}> Pode repetir todos os dias (fica fora da rotação)</label>
     <label class="visto"><input type="checkbox" name="obrigatoria" ${t.obrigatoria ? 'checked' : ''}> Obrigatória todos os dias, como a leitura</label>`);
   if (!v) return;
-  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria };
+  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria, vezes: Math.min(20, Math.max(1, inteiro(v.vezes, 1))) };
   if (id) Object.assign(t, nova); else E.tarefas.push({ id: novoId(), tpc: false, ...nova });
   E.editado.tarefas = true; guardar(); mostrar();
 }
@@ -657,7 +670,7 @@ async function tarefaEsquecida() {
   const a = await abrirJanela(`<h2>Tarefa esquecida</h2><label>Quem<select name="crianca">${opcoes(lista)}</select></label>
     <label>Dia<input name="data" type="date" value="${hoje()}" max="${hoje()}" required></label>`, 'Continuar');
   if (!a || !eData(a.data)) return;
-  const livres = tarefasDoDia(a.crianca, a.data).filter(t => !registoDaTarefa(a.crianca, t.id, a.data));
+  const livres = tarefasDoDia(a.crianca, a.data).filter(t => podeRegistar(a.crianca, t, a.data));
   if (!livres.length) return avisar('Nesse dia já não há tarefas por registar.');
   const b = await abrirJanela(`<h2>Que tarefa?</h2><label>Tarefa<select name="id">${opcoes(livres.map(t => [t.id, `${t.icone} ${t.nome} (${t.pontos})`]))}</select></label>`, 'Registar');
   if (!b) return;
@@ -731,7 +744,7 @@ async function importar(ficheiro) {
 /* ============ Ações ============ */
 
 function registar(c, t, data, estado, minutos = t?.minutos) {
-  if (!t || registoDaTarefa(c, t.id, data)) return false;   // uma vez por dia por criança
+  if (!t || !podeRegistar(c, t, data)) return false;   // uma vez por dia por criança, ou até ao máximo da tarefa
   const r = { id: novoId(), tipo: 'tarefa', crianca: c, data, refId: t.id, nome: t.nome, icone: t.icone, categoria: t.categoria, pontos: t.pontos, minutos: inteiro(minutos), estado };
   E.registos.push(r); depoisDeMudar(r);
   return true;
@@ -745,6 +758,7 @@ function aprovarRegisto(id) {
   r.estado = 'aprovado'; depoisDeMudar(r);
 }
 
+let ultimoFiz = { id: '', quando: 0 };
 const ACOES = {
   entrar(id) { ir('hoje', { crianca: id }); novidades(id); },
   ...ACOES_ARMARIO, ...ACOES_JOGOS, ...ACOES_TEMPO,
@@ -759,9 +773,12 @@ const ACOES = {
   async fiz(id) {
     const c = ecra.crianca, t = tarefasDoDia(c, hoje()).find(x => x.id === id);
     if (!t || aDescansar(c)[id]) return mostrar();
+    // Nas tarefas repetidas, toques seguidos sem querer contam só uma vez.
+    if (t.vezes > 1 && ultimoFiz.id === c + id && Date.now() - ultimoFiz.quando < 4000) return avisar('⏳ Já contei! Espera um bocadinho.');
     const minutos = t.obrigatoria ? await perguntarMinutos(c, t) : t.minutos;
     if (minutos === null) return;
     if (!registar(c, t, hoje(), 'pendente', minutos)) return mostrar();
+    ultimoFiz = { id: c + id, quando: Date.now() };
     guardar(); mostrar(); tocar(SOM_FEITO); festa(t.pontos * 2);
   },
   'fiz-desafio'(id) {
