@@ -70,3 +70,13 @@ no browser e importar a última cópia.
 
 Na pasta `app`, com Python instalado, corre `python -m http.server 8123` e abre `http://localhost:8123`.
 Também podes abrir o `index.html` com duplo clique: a app pede os 3 ficheiros da pasta `dados`. Assim não é possível instalá-la.
+
+## Agenda, rotina e jogos novos (17/12)
+
+- **Rotina na agenda deles** (separador Hoje): manhã (8h), almoço (13h), arrumar (18h), jantar (19h), momento em família (20h) e deitar (21h).
+  As tarefas de rotina têm o campo `"rotina"` em `tarefas.json` e podem marcar-se antes das 10h. Lavar os dentes tem relógio de 2 minutos (`"cronometro": 2`).
+- **Surpresa**: acabar a rotina da manhã, do almoço ou do jantar dá 1 jogada extra e 1 guloseima para o animal.
+- **Momento em família**: uma atividade de 15 a 20 minutos por dia, no campo `"familia"` de `dias.json`.
+- **Jogos** (separador Jogos): Descobre as diferenças e Encontra os objetos, com 30 níveis que abrem a cada 8 tarefas feitas.
+  O Mateus aprende cores, formas, números e letras; a Catarina países, capitais, continentes, tabuada e inglês.
+- **O meu animal** (separador Tempo): gasta minutos ganhos; para cuidar dele responde a perguntas.
