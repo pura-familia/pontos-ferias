@@ -85,30 +85,36 @@ const JOGOS = {
 };
 
 /* --- Jogadas do dia --- */
-const jogosIniciais = () => ({ mateus: { data: '', usadas: 0, estrelas: {} }, catarina: { data: '', usadas: 0, estrelas: {} } });
+const jogosIniciais = () => ({ mateus: { data: '', usadas: 0, estrelas: {}, niveis: { dif: {}, obj: {} } }, catarina: { data: '', usadas: 0, estrelas: {}, niveis: { dif: {}, obj: {} } } });
 function lerJogos(v) {
   const r = jogosIniciais();
   for (const c of Object.keys(r)) {
     const x = v?.[c]; if (!x) continue;
     r[c].data = eData(x.data) ? x.data : ''; r[c].usadas = Math.max(0, inteiro(x.usadas));
     for (const id of Object.keys(JOGOS[c])) if (x.estrelas?.[id]) r[c].estrelas[id] = Math.min(3, Math.max(0, inteiro(x.estrelas[id])));
+    for (const t of ['dif', 'obj']) for (const [L, n] of Object.entries(x.niveis?.[t] || {})) if (inteiro(L) >= 1 && inteiro(L) <= 99) r[c].niveis[t][inteiro(L)] = Math.min(3, Math.max(0, inteiro(n)));
   }
   return r;
 }
 const tarefasHoje = c => diferentes(registosDe(c).filter(r => r.tipo === 'tarefa' && r.data === hoje()));
+// Os blocos de rotina completos (manhã, almoço, jantar) dão uma jogada extra cada, além do máximo.
 function jogadas(c) {
-  const usadas = E.jogos[c].data === hoje() ? E.jogos[c].usadas : 0;
-  const ganhas = Math.min(E.maxJogadas, Math.floor(tarefasHoje(c) / TAREFAS_POR_JOGADA));
-  return { usadas, livres: Math.max(0, ganhas - usadas), acabou: usadas >= E.maxJogadas };
+  const usadas = E.jogos[c].data === hoje() ? E.jogos[c].usadas : 0, extra = E.maxJogadas ? blocosFeitos(c, hoje()).length : 0;
+  const ganhas = Math.min(E.maxJogadas, Math.floor(tarefasHoje(c) / TAREFAS_POR_JOGADA)) + extra;
+  return { usadas, livres: Math.max(0, ganhas - usadas), acabou: usadas >= E.maxJogadas + extra && extra >= BLOCOS_SURPRESA.length };
+}
+
+function estadoJogadas(c) {
+  const j = jogadas(c), pequeno = c === 'mateus';
+  const faltam = Math.max(1, (j.usadas + 1) * TAREFAS_POR_JOGADA - tarefasHoje(c));
+  return j.livres ? `<b>${'🎟️'.repeat(j.livres)}</b>${pequeno ? '' : `<span>${j.livres === 1 ? 'Tens 1 jogada' : `Tens ${j.livres} jogadas`}</span>`}`
+    : j.acabou ? `<b>😴</b><span>${pequeno ? 'Amanhã há mais!' : 'Por hoje já jogaste tudo. Amanhã há mais!'}</span>`
+    : `<b>🔒</b><span>${pequeno ? `${'✅'.repeat(Math.min(faltam, 6))} = 🎟️` : Math.floor(tarefasHoje(c) / TAREFAS_POR_JOGADA) >= E.maxJogadas ? 'Acaba a rotina da manhã, do almoço ou do jantar para ganhares mais uma jogada' : `Faz mais ${faltam} ${faltam === 1 ? 'tarefa' : 'tarefas'} para ganhares uma jogada`}</span>`;
 }
 
 function ecraJogos() {
-  const c = ecra.crianca, j = jogadas(c), pequeno = c === 'mateus';
-  const faltam = Math.max(1, (j.usadas + 1) * TAREFAS_POR_JOGADA - tarefasHoje(c));
-  const estado = j.livres ? `<b>${'🎟️'.repeat(j.livres)}</b>${pequeno ? '' : `<span>${j.livres === 1 ? 'Tens 1 jogada' : `Tens ${j.livres} jogadas`}</span>`}`
-    : j.acabou ? `<b>😴</b><span>${pequeno ? 'Amanhã há mais!' : 'Por hoje já jogaste tudo. Amanhã há mais!'}</span>`
-    : `<b>🔒</b><span>${pequeno ? `${'✅'.repeat(faltam)} = 🎟️` : `Faz mais ${faltam} ${faltam === 1 ? 'tarefa' : 'tarefas'} para ganhares uma jogada`}</span>`;
-  return `${topo(c, 'jogos')}<section class="folha jogadas">${estado}</section>
+  const c = ecra.crianca, j = jogadas(c);
+  return `${topo(c, 'jogos')}<section class="folha jogadas">${estadoJogadas(c)}</section>${cartoesAventura(c)}
     <section class="jogos">${Object.entries(JOGOS[c]).map(([id, g]) => `<button class="folha jogo ${j.livres ? '' : 'fechada'}" data-acao="jogar" data-id="${id}" aria-label="Jogar ${esc(g.nome)}">
       <span class="grande">${g.icone}</span><b>${esc(g.nome)}</b>${g.sobre ? `<small>${esc(g.sobre)}</small>` : ''}
       <span class="estrelas" aria-label="${E.jogos[c].estrelas[id] || 0} de 3 estrelas">${[1, 2, 3].map(n => `<i class="${(E.jogos[c].estrelas[id] || 0) >= n ? 'cheia' : ''}">⭐</i>`).join('')}</span></button>`).join('')}</section>`;

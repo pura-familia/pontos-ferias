@@ -49,14 +49,14 @@ function estadoVazio() {
     registos: [], resgates: [],
     visto: { mateus: { medalhas: [], ganhos: 0 }, catarina: { medalhas: [], ganhos: 0 } },
     visual: visualInicial(), criados: criadosIniciais(), jogos: jogosIniciais(), maxJogadas: 3,
-    tempo: tempoInicial(), maxEcra: 60, plano: planoVazio(),
+    tempo: tempoInicial(), maxEcra: 60, plano: planoVazio(), animais: animaisIniciais(),
   };
 }
 
 function carregar() {
   try {
     const guardado = JSON.parse(localStorage.getItem(CHAVE));
-    if (guardado && guardado.v === 1) return { ...estadoVazio(), ...guardado, plano: lerPlano(guardado.plano) };
+    if (guardado && guardado.v === 1) return { ...estadoVazio(), ...guardado, plano: lerPlano(guardado.plano), jogos: lerJogos(guardado.jogos), animais: lerAnimais(guardado.animais) };
   } catch (erro) { console.error('Dados guardados ilegíveis', erro); }
   return estadoVazio();
 }
@@ -104,6 +104,7 @@ function lerTarefas(json) {
     tpc: t.tpc === true || /^tpc\b/.test(semAcentos(t.nome)),
     livre: t.livre === true, obrigatoria: t.obrigatoria === true, adulto: t.adulto === true,
     vezes: Math.min(20, Math.max(1, inteiro(t.vezes, 1))),
+    rotina: Object.hasOwn(ROTINAS, t.rotina) ? t.rotina : '', cronometro: Math.min(10, Math.max(0, inteiro(t.cronometro))),
   })));
 }
 function lerPremios(json) {
@@ -127,6 +128,7 @@ function lerDias(json) {
       const t = d.tema ? campos(typeof d.tema === 'string' ? { nome: d.tema } : d.tema) : null;
       return {
         data: d.data, tpc: d.tpc === true || semAcentos(d.tpc ?? '') === 'sim',
+        familia: d.familia?.nome ? { nome: String(d.familia.nome), icone: String(d.familia.icone || '🎄') } : null,
         tema: t && t.nome ? { nome: String(t.nome), icone: String(t.icone || '🎉'), categoria: lerCategoria(t.categoria), pontos: Math.max(0, inteiro(t.pontos, 4)), minutos: Math.max(0, inteiro(t.minutos, 30)) } : null,
       };
     }),
@@ -185,6 +187,8 @@ function tarefasDoDia(c, data) {
   if (c === 'catarina' && dia && !dia.tpc && dia.tema) {
     lista.unshift({ id: `tema-${data}`, para: 'Catarina', datas: [], tema: true, ...dia.tema });
   }
+  // Momento em família do calendário do advento: igual para os dois, depois do jantar.
+  if (dia?.familia) lista.push({ id: `familia-${data}`, nome: dia.familia.nome, icone: dia.familia.icone, categoria: 'Brincar', pontos: 2, minutos: 20, para: 'Os dois', datas: [], rotina: 'familia', adulto: true, vezes: 1, cronometro: 0 });
   return lista;
 }
 
@@ -192,7 +196,7 @@ function tarefasDoDia(c, data) {
    Uma tarefa que só aparece em certos dias (como o piano) e foi saltada fica em dívida: quando voltar a aparecer,
    tem de ser feita antes de repetir outras da categoria.
    Ficam de fora a leitura (obrigatória todos os dias), os TPC, o tema do dia, as que se repetem no mesmo dia e as marcadas como livres. */
-const naRotacao = t => !(t.vezes > 1) && !t.livre && !t.obrigatoria && !t.tpc && !t.tema;
+const naRotacao = t => !(t.vezes > 1) && !t.livre && !t.obrigatoria && !t.tpc && !t.tema && !t.rotina;
 function rotacao(c, dia = hoje()) {
   const feitos = registosDe(c).filter(r => r.tipo === 'tarefa' && r.data <= dia);
   const volta = {};
@@ -396,6 +400,7 @@ function mostrar() {
     inicio: ecraInicio, ficheiros: ecraFicheiros, perfis: ecraPerfis, hoje: ecraHoje,
     premios: ecraPremios, medalhas: ecraMedalhas, pin: ecraPin, pais: ecraPais,
     boneco: ecraBoneco, jogos: ecraJogos, partida: ecraPartida, tempo: ecraTempo, arcade: ecraArcade,
+    niveis: ecraNiveis, cena: ecraCena, animal: ecraAnimal,
   }[ecra.nome]();
   $('#app').innerHTML = html;
   if (ecra.nome === 'arcade') ligarArcade();
@@ -492,16 +497,16 @@ function ecraHoje() {
     ${corrida(c)}
   </div>
   ${filtroTipos(c, tarefas)}
-  <section class="tarefas">${tarefas.filter(t => !ecra.tipo || t.categoria === ecra.tipo).map(t => cartaoTarefa(c, t, dia, descanso[t.id])).join('') || '<p class="vazio">Hoje não há tarefas. Bom descanso! 😴</p>'}</section>
+  <section class="tarefas">${tarefas.filter(t => (ecra.tipo === 'rotina' ? t.rotina : !t.rotina && (!ecra.tipo || t.categoria === ecra.tipo))).sort((a, b) => ordemRotina(a) - ordemRotina(b)).map(t => cartaoTarefa(c, t, dia, descanso[t.id])).join('') || '<p class="vazio">Hoje não há tarefas. Bom descanso! 😴</p>'}</section>
   <div class="painel">${cartaoPremioProximo(c)}${cartaoDesafio(c)}</div>`;
 }
 
 // Com muitas tarefas, escolher um tipo mostra só essas.
 function filtroTipos(c, tarefas) {
-  const tipos = Object.keys(CATEGORIAS).filter(k => tarefas.some(t => t.categoria === k));
+  const tipos = Object.keys(CATEGORIAS).filter(k => tarefas.some(t => t.categoria === k && !t.rotina));
   if (tipos.length < 2) return '';
   const botao = (id, icone, nome) => `<button data-acao="tipo" data-id="${id}" class="${(ecra.tipo || '') === id ? 'ativa' : ''}" aria-pressed="${(ecra.tipo || '') === id}" aria-label="${nome}"><span>${icone}</span>${c === 'mateus' ? '' : `<small>${nome}</small>`}</button>`;
-  return `<nav class="seccoes filtro" aria-label="Tipos de tarefas">${botao('', '📋', 'Todas')}${tipos.map(k => botao(k, CATEGORIAS[k], k)).join('')}</nav>`;
+  return `<nav class="seccoes filtro" aria-label="Tipos de tarefas">${botao('', '📋', 'Todas')}${botao('rotina', '🕐', 'Rotina')}${tipos.map(k => botao(k, CATEGORIAS[k], k)).join('')}</nav>`;
 }
 
 function botaoFiz(reg, acao, id) {
@@ -623,7 +628,7 @@ function paisAprovar() {
 
 function paisTarefas() {
   return `<section class="folha"><button class="bt forte largo" data-acao="editar-tarefa" data-id="">➕ Nova tarefa</button>
-    ${E.tarefas.map(t => `<div class="linha"><span class="ic">${esc(t.icone)}</span><div><b>${esc(t.nome)}</b><br><small>${t.para} · ${t.categoria} · ${plural(t.pontos)} · ${t.minutos} min${t.vezes > 1 ? ` · 🔁 até ${t.vezes} vezes por dia` : ''}${t.obrigatoria ? ' · 📖 obrigatória' : t.livre ? ' · repete todos os dias' : ''}${t.datas.length ? ` · só em ${t.datas.map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}` : ''}</small></div>
+    ${E.tarefas.map(t => `<div class="linha"><span class="ic">${esc(t.icone)}</span><div><b>${esc(t.nome)}</b><br><small>${t.para} · ${t.categoria} · ${plural(t.pontos)} · ${t.minutos} min${t.vezes > 1 ? ` · 🔁 até ${t.vezes} vezes por dia` : ''}${t.rotina ? ` · ${ROTINAS[t.rotina][0]} rotina: ${ROTINAS[t.rotina][1]}` : ''}${t.obrigatoria ? ' · 📖 obrigatória' : t.livre ? ' · repete todos os dias' : ''}${t.datas.length ? ` · só em ${t.datas.map(d => d.slice(8) + '/' + d.slice(5, 7)).join(', ')}` : ''}</small></div>
       <div class="botoes"><button class="bt claro" data-acao="editar-tarefa" data-id="${esc(t.id)}">Editar</button><button class="bt claro" data-acao="apagar-tarefa" data-id="${esc(t.id)}" aria-label="Apagar ${esc(t.nome)}">🗑️</button></div></div>`).join('')}</section>`;
 }
 function paisPremios() {
@@ -649,7 +654,7 @@ function linhasRelatorio(dia) {
   const leitura = r => r.tipo === 'tarefa' && /leitura|historia/.test(semAcentos(r.nome)) && E.tarefas.find(t => t.id === r.refId)?.obrigatoria;
   for (const r of E.registos) if (r.data === dia) juntar(leitura(r) ? 'leitura' : r.tipo === 'ajuste' ? r.id : `${r.tipo}:${r.refId}`, r.crianca, r, { icone: leitura(r) ? '📖' : r.icone, nome: leitura(r) ? 'Leitura do dia' : r.nome, pontos: r.pontos, minutos: minutosDe(r) });
   for (const r of E.resgates) if (r.data === dia) juntar(`premio:${r.premioId}`, r.crianca, r, { icone: r.icone, nome: `Prémio: ${r.nome}`, pontos: -r.custo, minutos: 0 });
-  for (const c of Object.keys(CRIANCAS)) for (const g of E.tempo[c].gastos) if (g.data === dia) juntar(`uso:${g.tipo}`, c, g, { icone: USOS[g.tipo].icone, nome: g.tipo === 'tv' ? 'Viu TV' : 'Jogou com o boneco', pontos: 0, minutos: -g.min });
+  for (const c of Object.keys(CRIANCAS)) for (const g of E.tempo[c].gastos) if (g.data === dia) juntar(`uso:${g.tipo}`, c, g, { icone: USOS[g.tipo].icone, nome: USOS[g.tipo].feito, pontos: 0, minutos: -g.min });
   const primeira = l => Math.min(...[...l.mateus, ...l.catarina].map(x => x.quando));
   return [...linhas.values()].sort((a, b) => { const x = primeira(a), y = primeira(b); return x === y ? 0 : x - y; });
 }
@@ -758,9 +763,10 @@ async function editarTarefa(id) {
     <label>Só nestas datas (vazio = todos os dias)<input name="datas" value="${t.datas.join(', ')}" placeholder="2026-12-23, 2026-12-24" pattern="\\s*(\\d{4}-\\d{2}-\\d{2}\\s*(,\\s*\\d{4}-\\d{2}-\\d{2}\\s*)*)?"></label>
     <label class="visto"><input type="checkbox" name="livre" ${t.livre ? 'checked' : ''}> Pode repetir todos os dias (fica fora da rotação)</label>
     <label class="visto"><input type="checkbox" name="obrigatoria" ${t.obrigatoria ? 'checked' : ''}> Obrigatória todos os dias, como a leitura</label>
-    <label class="visto"><input type="checkbox" name="adulto" ${t.adulto ? 'checked' : ''}> Precisa de um adulto a participar</label>`);
+    <label class="visto"><input type="checkbox" name="adulto" ${t.adulto ? 'checked' : ''}> Precisa de um adulto a participar</label>
+    <label>Rotina (aparece na agenda a essa hora)<select name="rotina">${opcoes([['', 'Não é rotina'], ...Object.entries(ROTINAS).filter(([k]) => k !== 'familia').map(([k, [i, n]]) => [k, `${i} ${n}`])], t.rotina || '')}</select></label>`);
   if (!v) return;
-  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria, adulto: !!v.adulto, vezes: Math.min(20, Math.max(1, inteiro(v.vezes, 1))) };
+  const nova = { nome: v.nome.trim(), icone: v.icone.trim() || '⭐', categoria: v.categoria, pontos: inteiro(v.pontos), minutos: inteiro(v.minutos), para: v.para, datas: v.datas.split(',').map(s => s.trim()).filter(eData), livre: !!v.livre, obrigatoria: !!v.obrigatoria, adulto: !!v.adulto, rotina: Object.hasOwn(ROTINAS, v.rotina) ? v.rotina : '', vezes: Math.min(20, Math.max(1, inteiro(v.vezes, 1))) };
   if (id) Object.assign(t, nova); else E.tarefas.push({ id: novoId(), tpc: false, ...nova });
   E.editado.tarefas = true; guardar(); mostrar();
 }
@@ -841,7 +847,7 @@ function lerCopia(texto) {
       .map(r => ({ id: texto2(r.id) || novoId(), crianca: r.crianca, premioId: texto2(r.premioId), nome: texto2(r.nome), icone: texto2(r.icone), custo: inteiro(r.custo), data: r.data, estado: r.estado })),
     visto: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { medalhas: Array.isArray(d.visto?.[c]?.medalhas) ? d.visto[c].medalhas.map(String) : [], ganhos: inteiro(d.visto?.[c]?.ganhos) }])),
     criados: lerCriados(d.criados), visual: lerVisual(d.visual, lerCriados(d.criados)), jogos: lerJogos(d.jogos), maxJogadas: Math.min(6, Math.max(0, inteiro(d.maxJogadas ?? 3, 3))),
-    plano: lerPlano(d.plano), tempo: lerTempo(d.tempo), maxEcra: Math.min(240, Math.max(0, inteiro(d.maxEcra ?? 60, 60))),
+    plano: lerPlano(d.plano), animais: lerAnimais(d.animais), tempo: lerTempo(d.tempo), maxEcra: Math.min(240, Math.max(0, inteiro(d.maxEcra ?? 60, 60))),
   };
 }
 
@@ -877,7 +883,7 @@ function cedo(c) {
 }
 const ACOES = {
   entrar(id) { ir('hoje', { crianca: id }); novidades(id); },
-  ...ACOES_ARMARIO, ...ACOES_JOGOS, ...ACOES_TEMPO,
+  ...ACOES_ARMARIO, ...ACOES_JOGOS, ...ACOES_TEMPO, ...ACOES_CENA, ...ACOES_ANIMAL,
   sair() { ir('perfis'); },
   perfis() { pinEscrito = ''; ir('perfis'); },
   aba(id) { ir(id, { crianca: ecra.crianca }); },
@@ -885,13 +891,16 @@ const ACOES = {
   som() { E.som = !E.som; guardar(); mostrar(); tocar(SOM_FEITO); },
   dizer(_, el) { dizer(el.dataset.texto); },
 
-  tipo(id) { ecra.tipo = Object.hasOwn(CATEGORIAS, id) ? id : ''; mostrar(); if (ecra.crianca === 'mateus') dizer(id || 'Todas'); },
+  tipo(id) { ecra.tipo = Object.hasOwn(CATEGORIAS, id) || id === 'rotina' ? id : ''; mostrar(); if (ecra.crianca === 'mateus') dizer(id || 'Todas'); },
+  cronometro(id) { cronometro(Number(id) || 2); },
+  agenda() { ecra.agendaAberta = ecra.agendaAberta === false; },
   'hora-plano'(_, el) { avisar(`🗓️ ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
   descanso(_, el) { avisar(`😴 ${el.dataset.texto}`); if (ecra.crianca === 'mateus') dizer(el.dataset.texto); },
   async fiz(id) {
     const c = ecra.crianca, t = tarefasDoDia(c, hoje()).find(x => x.id === id);
     if (!t || aDescansar(c)[id]) return mostrar();
-    if (aindaCedo()) return cedo(c);
+    if (aindaCedo() && !t.rotina) return cedo(c);
+    const antes = blocosFeitos(c, hoje());
     // Nas tarefas repetidas, toques seguidos sem querer contam só uma vez.
     if (t.vezes > 1 && ultimoFiz.id === c + id && Date.now() - ultimoFiz.quando < 4000) return avisar('⏳ Já contei! Espera um bocadinho.');
     const minutos = t.obrigatoria ? await perguntarMinutos(c, t) : t.minutos;
@@ -899,6 +908,8 @@ const ACOES = {
     if (!registar(c, t, hoje(), 'pendente', minutos)) return mostrar();
     ultimoFiz = { id: c + id, quando: Date.now() };
     guardar(); mostrar(); tocar(SOM_FEITO); festa(t.pontos * 2);
+    const novo = blocosFeitos(c, hoje()).find(b => !antes.includes(b));
+    if (novo) surpresa(c, novo);
   },
   'fiz-desafio'(id) {
     const d = desafioAtual(), c = ecra.crianca;
@@ -955,7 +966,7 @@ const ACOES_PAIS = {
   async recomecar() {
     if (!await confirmar('Apagar todos os pontos?', S.codigo ? 'Apaga em todos os aparelhos ligados. Não dá para voltar atrás, a não ser com uma cópia exportada.' : 'Não dá para voltar atrás, a não ser com uma cópia exportada.', 'Apagar tudo', true)) return;
     const limpo = estadoVazio();
-    E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.criados = limpo.criados; E.jogos = limpo.jogos; E.tempo = limpo.tempo; guardar(); mostrar();
+    E.registos = []; E.resgates = []; E.visto = limpo.visto; E.visual = limpo.visual; E.criados = limpo.criados; E.jogos = limpo.jogos; E.tempo = limpo.tempo; E.animais = limpo.animais; guardar(); mostrar();
   },
 };
 
@@ -993,7 +1004,7 @@ function comecar() {
 
 // Ao sair da app, fecha o modo pais. Ao voltar noutro dia, atualiza a lista.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && ecra.nome === 'arcade') { guardarRecorde(); pararTempo(ecra.crianca); ir('tempo', { crianca: ecra.crianca }); return; }
+  if (document.hidden && ['arcade', 'animal'].includes(ecra.nome)) { guardarRecorde(); pararTempo(ecra.crianca); ir('tempo', { crianca: ecra.crianca }); return; }
   if (document.hidden) { if (ecra.nome === 'pais' && !janela.open) ecra.saiu = Date.now(); return; }
   if (ecra.nome === 'pais' && ecra.saiu && Date.now() - ecra.saiu > 60000) ir('perfis');
   else if ((diaMostrado !== hoje() || (ecra.nome === 'hoje' && horaMostrada !== horaAgora())) && !janela.open) mostrar();

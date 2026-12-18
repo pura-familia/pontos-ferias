@@ -4,7 +4,10 @@
    Cada tarefa aprovada dá os seus minutos. A criança escolhe como os gasta, em blocos: TV ou jogar com o avatar.
    Gastar minutos não gasta pontos. O limite por dia é igual para os dois e são os pais que o mudam. */
 
-const USOS = { tv: { nome: 'Ver TV', icone: '📺' }, avatar: { nome: 'Jogar com o meu boneco', icone: '🕹️' } };
+const USOS = {
+  tv: { nome: 'Ver TV', icone: '📺', feito: 'Viu TV' }, avatar: { nome: 'Jogar com o meu boneco', icone: '🕹️', feito: 'Jogou com o boneco' },
+  animal: { nome: 'Cuidar do meu animal', icone: '🐾', feito: 'Cuidou do animal' },
+};
 const BLOCOS = [5, 10, 15, 30];
 const MINUTOS_LEITURA = [10, 15, 20, 30, 45];
 const tempoInicial = () => Object.fromEntries(['mateus', 'catarina'].map(c => [c, { gastos: [], recordes: {} }]));
@@ -34,7 +37,7 @@ function ecraTempo() {
   const c = ecra.crianca, pequeno = c === 'mateus', g = aDecorrer(c);
   if (g) return `${topo(c, 'tempo')}<section class="folha a-contar"><span class="grande">${USOS[g.tipo].icone}</span>
     ${pequeno ? '' : `<h2>${USOS[g.tipo].nome}</h2>`}<b class="conta" data-fim="${g.fim}">${relogio(g.fim - Date.now())}</b>
-    ${g.tipo === 'avatar' ? `<button class="fiz" data-acao="continuar-tempo">▶️ ${pequeno ? '' : 'Continuar a jogar'}</button>` : ''}
+    ${g.tipo !== 'tv' ? `<button class="fiz" data-acao="continuar-tempo">▶️ ${pequeno ? '' : g.tipo === 'animal' ? 'Voltar ao meu animal' : 'Continuar a jogar'}</button>` : ''}
     <button class="bt claro" data-acao="parar-tempo">✋ ${pequeno ? 'Parar' : 'Parar e guardar o resto'}</button>
     ${g.tipo === 'tv' && !pequeno ? '<p class="detalhe">Deixa a app aberta para ela avisar quando acabar.</p>' : ''}</section>`;
 
@@ -47,7 +50,7 @@ function ecraTempo() {
         <div class="barra" role="img" aria-label="Hoje já usaste ${usados} de ${E.maxEcra} minutos"><i style="width:${E.maxEcra ? Math.min(100, usados / E.maxEcra * 100) : 0}%"></i></div></div>
       <button class="ouvir-dica" data-acao="dizer" data-texto="${esc(`Tens ${tem} minutos. ${dica}`)}" aria-label="Ouvir">🔊</button></section>
     ${pequeno ? '' : `<p class="folha dica">${dica}</p>`}
-    <section class="usos">${Object.entries(USOS).map(([tipo, u]) => `<article class="folha uso"><span class="grande">${tipo === 'avatar' ? boneco(c) : u.icone}</span>
+    <section class="usos">${Object.entries(USOS).map(([tipo, u]) => `<article class="folha uso"><span class="grande">${tipo === 'avatar' ? boneco(c) : tipo === 'animal' && E.animais[c] ? ANIMAIS_LISTA[E.animais[c].tipo][0] : u.icone}</span>
       <h3>${u.nome}</h3><div class="blocos">${BLOCOS.map(n => `<button data-acao="gastar" data-id="${tipo}:${n}" class="${n > pode ? 'sem' : ''}" aria-label="${u.nome}: ${n} minutos"><b>${n}</b><small>min</small></button>`).join('')}</div></article>`).join('')}</section>`;
 }
 
@@ -93,7 +96,8 @@ function verTempo() {
     avisar(`⏰ ${texto}`);
     [0, 1500, 3000].forEach(ms => setTimeout(() => tocar(SOM_PREMIO), ms));
     if (E.som) setTimeout(() => dizer(texto), 4600);
-    if (ecra.crianca === c && ['tempo', 'arcade'].includes(ecra.nome)) ir('tempo', { crianca: c });
+    if (g.tipo === 'animal') cuidar = null;
+    if (ecra.crianca === c && ['tempo', 'arcade', 'animal'].includes(ecra.nome)) ir('tempo', { crianca: c });
   }
   document.querySelectorAll('[data-fim]').forEach(el => { el.textContent = relogio(Number(el.dataset.fim) - Date.now()); });
 }
@@ -207,11 +211,11 @@ const ACOES_TEMPO = {
     }
     const agora = Date.now();
     E.tempo[c].gastos.push({ id: novoId(), data: hoje(), tipo, min, inicio: agora, fim: agora + min * 60000, avisado: false });
-    guardar(); tocar(SOM_FEITO); manterEcra(true); jogo = null;
+    guardar(); tocar(SOM_FEITO); manterEcra(true); jogo = null; cuidar = null;
     if (c === 'mateus') dizer(`${USOS[tipo].nome}: ${min} minutos`);
-    ir(tipo === 'avatar' ? 'arcade' : 'tempo', { crianca: c });
+    ir({ avatar: 'arcade', animal: 'animal' }[tipo] || 'tempo', { crianca: c });
   },
-  'continuar-tempo'() { jogo = null; ir('arcade', { crianca: ecra.crianca }); },
+  'continuar-tempo'() { jogo = null; ir(aDecorrer(ecra.crianca)?.tipo === 'animal' ? 'animal' : 'arcade', { crianca: ecra.crianca }); },
   'parar-tempo'() { guardarRecorde(); pararTempo(ecra.crianca); ir('tempo', { crianca: ecra.crianca }); },
   arcade(id) {
     const c = ecra.crianca; if (!Object.hasOwn(ARCADE, id) || !aDecorrer(c)) return mostrar();

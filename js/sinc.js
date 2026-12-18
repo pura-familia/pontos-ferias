@@ -40,6 +40,7 @@ function achatar() {
   for (const x of E.premios) por('p', x.id, x);
   for (const c of Object.keys(CRIANCAS)) {
     por('v', c, E.visual[c]); por('c', c, E.criados[c]); por('j', c, E.jogos[c]); por('k', c, E.tempo[c].recordes);
+    if (E.animais[c]) por('a', c, E.animais[c]);
     for (const { avisado, ...g } of E.tempo[c].gastos) por('u', `${c}~${g.id}`, { c, ...g });
   }
   for (const [data, x] of Object.entries(E.plano.dias)) por('d', data, x);
@@ -98,7 +99,7 @@ function juntarRemoto(mapa, completo) {
 }
 
 function aplicarRemoto(mudou) {
-  const por = { r: [], g: [], t: [], p: [], u: [], d: {}, v: {}, c: {}, j: {}, k: {}, x: {} };
+  const por = { r: [], g: [], t: [], p: [], u: [], d: {}, v: {}, c: {}, j: {}, k: {}, x: {}, a: {} };
   for (const [k, x] of Object.entries(S.meta)) {
     if (x.j === null) continue;
     const [tipo, id] = k.split('~');
@@ -112,13 +113,13 @@ function aplicarRemoto(mudou) {
   try {
     n = lerCopia(JSON.stringify({
       ...E, app: 'pontos-ferias', registos: por.r, resgates: por.g, tarefas: ordenar(por.t, E.tarefas), premios: ordenar(por.p, E.premios),
-      visual: { ...E.visual, ...por.v }, criados: { ...E.criados, ...por.c }, jogos: { ...E.jogos, ...por.j }, plano: { dias: por.d, sempre: por.x.horas ?? E.plano.sempre },
+      visual: { ...E.visual, ...por.v }, criados: { ...E.criados, ...por.c }, jogos: { ...E.jogos, ...por.j }, animais: { ...E.animais, ...por.a }, plano: { dias: por.d, sempre: por.x.horas ?? E.plano.sempre },
       tempo: Object.fromEntries(Object.keys(CRIANCAS).map(c => [c, { gastos: por.u.filter(g => g.c === c).sort((a, b) => a.inicio - b.inicio), recordes: por.k[c] || E.tempo[c].recordes }])),
       maxJogadas: por.x.cfg?.maxJogadas ?? E.maxJogadas, maxEcra: por.x.cfg?.maxEcra ?? E.maxEcra,
     }));
   } catch (erro) { console.error('Não consegui juntar', erro); return; }
   n.registos.sort((a, b) => momento(a) - momento(b));
-  for (const f of ['registos', 'resgates', 'tarefas', 'premios', 'visual', 'criados', 'jogos', 'tempo', 'plano', 'maxJogadas', 'maxEcra']) E[f] = n[f];
+  for (const f of ['registos', 'resgates', 'tarefas', 'premios', 'visual', 'criados', 'jogos', 'tempo', 'plano', 'animais', 'maxJogadas', 'maxEcra']) E[f] = n[f];
 
   // A partir daqui, o que está na app é o ponto de partida: só o que mudar a seguir conta como novo.
   const a = achatar();
@@ -130,7 +131,7 @@ function aplicarRemoto(mudou) {
   if (mudou.some(k => k.startsWith('r~'))) for (const d of E.dias.desafios) if (d.de <= hoje()) atualizarBonusDesafio(d.id);
   guardar();
 
-  const aJogar = ['partida', 'arcade'].includes(ecra.nome), c = ecra.crianca;
+  const aJogar = ['partida', 'arcade', 'cena', 'animal'].includes(ecra.nome), c = ecra.crianca;
   if (aJogar || janela.open || ['inicio', 'ficheiros', 'pin'].includes(ecra.nome)) return;
   mostrar();
   if (c && pontosGanhos(c) > antesGanhos[c]) novidades(c);
